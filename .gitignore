@@ -1,0 +1,26 @@
+# Allowlist: git ignores every file, then tracks only the paths below.
+*
+!*/
+
+!.gitignore
+!/README.md
+!docs/**/*.md
+docs/03-PARTS.md
+!fc-config/*
+!pages/stage[12]_exploded_3d.html
+!pages/three.min.js
+!pages/frame_outlines.js
+!pages/translations.js
+
+# Stage 3 is not passed yet; remove these 3 lines when it passes (YOCTO-IMAGE.md is already clean)
+docs/guides/SETUP-STAGE3.md
+docs/guides/YOCTO-IMAGE.md
+fc-config/stage3.param
+
+# Never tracked, even inside allowed folders
+*.bak
+__pycache__/
+.archive/
+my-*/
+.my-*/
+.claude/
