@@ -1,0 +1,153 @@
+# stage 1 board V1 or V2 (SmartAudio SERIAL4, CRSF SERIAL6): Mission Planner Full Parameter List, Load from file
+# ===== FRAME AND SENSORS =====
+# drone type: 1 = quadcopter (4 motors)
+FRAME_CLASS,1
+# motor layout: 18 = motors numbered as in Betaflight, props spin outward
+FRAME_TYPE,18
+# compass off: no compass at stage 1 (GPS puck comes at stage 2)
+COMPASS_ENABLE,0
+# GPS off: no GPS at stage 1
+GPS1_TYPE,0
+# ===== MOTORS AND ESC =====
+# signal from FC to ESC: 6 = digital DShot600
+MOT_PWM_TYPE,6
+# motors 1-4 send their speed back to the FC (15 = all 4); vibration filter needs it
+SERVO_BLH_BDMASK,15
+# ESC firmware type: 1 = AM32; lets the FC reverse motors and beep them
+SERVO_DSHOT_ESC,1
+# reverse spin of motor 1 (rear right) and 4 (front left): 1 + 8 = 9; set in guide step 9; needs reboot
+SERVO_BLH_RVMASK,9
+# magnets in the motor (14 for Emax 2807); FC needs it to compute true motor speed
+SERVO_BLH_POLES,14
+# ===== VIDEO TRANSMITTER (VTX) =====
+# FC port 4 talks to the VTX: 37 = SmartAudio (FC sets VTX channel and power)
+SERIAL4_PROTOCOL,37
+# SmartAudio uses one wire both ways: 4 = half-duplex
+SERIAL4_OPTIONS,4
+# FC controls the VTX: 1 = on
+VTX_ENABLE,1
+# VTX low power (pit mode) while disarmed, for the bench; guide step 12 sets 3 for flight
+VTX_OPTIONS,7
+# VTX band: 4 = RaceBand; first boot copies the VTX setting, re-set with battery in
+VTX_BAND,4
+# VTX channel: counting starts at 0, so 7 = channel R8 (5917 MHz)
+VTX_CHANNEL,7
+# ===== RADIO RECEIVER =====
+# FC port 6 talks to the ELRS receiver: 23 = CRSF (stick signals + link quality)
+SERIAL6_PROTOCOL,23
+# signal strength comes inside the receiver data: 3 = receiver protocol
+RSSI_TYPE,3
+# ===== BATTERY =====
+# FC measures battery voltage and current: 4 = analog voltage + current
+BATT_MONITOR,4
+# FC pin that reads battery voltage (Lucid H7 board value)
+BATT_VOLT_PIN,10
+# FC pin that reads battery current (Lucid H7 board value)
+BATT_CURR_PIN,11
+# voltage on the FC pin x 11 = real battery voltage
+BATT_VOLT_MULT,11.0
+# battery capacity: 8400 mAh (6S2P P42A pack)
+BATT_CAPACITY,8400
+# current sensor: 1 V on the pin = 40 A; guide step 16 calibrates it
+BATT_AMP_PERVLT,40
+# full 6S pack voltage (6 x 4.2 V); FC keeps thrust the same as the pack drains
+MOT_BAT_VOLT_MAX,25.2
+# empty 6S pack voltage (6 x 3.0 V); lower end of that thrust correction
+MOT_BAT_VOLT_MIN,18.0
+# FC limits throttle above 35 A: the XT60 battery plug is rated 35 A
+MOT_BAT_CURR_MAX,35
+# low battery warning at 19.8 V (3.3 V per cell)
+BATT_LOW_VOLT,19.8
+# critical battery at 18.0 V (3.0 V per cell)
+BATT_CRT_VOLT,18.0
+# low battery warning also when only 1680 mAh (20%) is left
+BATT_LOW_MAH,1680
+# critical battery also when only 840 mAh (10%) is left
+BATT_CRT_MAH,840
+# voltage must stay low 10 s before the warning; short dips under load are ignored
+BATT_LOW_TIMER,10
+# what the drone does at low battery: 1 = lands by itself
+BATT_FS_LOW_ACT,1
+# what the drone does at critical battery: 1 = lands by itself
+BATT_FS_CRT_ACT,1
+# ===== SWITCHES, MODES, FAILSAFE =====
+# radio signal lost: 3 = drone lands by itself
+FS_THR_ENABLE,3
+# switch SA (channel 5) arms and disarms the motors
+RC5_OPTION,153
+# switch SB (channel 6) picks the flight mode
+FLTMODE_CH,6
+# slot 1 = SB away from you: 0 = Stabilize (pilot holds height and position)
+FLTMODE1,0
+# slot 2, no SB position, spare in case the signal shifts: 0 = Stabilize
+FLTMODE2,0
+# slot 3, no SB position, spare in case the signal shifts: 2 = AltHold
+FLTMODE3,2
+# slot 4 = SB middle: 2 = AltHold (FC holds height, pilot holds position)
+FLTMODE4,2
+# slot 5, no SB position, spare in case the signal shifts: 9 = Land
+FLTMODE5,9
+# slot 6 = SB toward you: 9 = Land (drone lands by itself)
+FLTMODE6,9
+# switch SC (channel 7): emergency motor stop
+RC7_OPTION,31
+# button SF (channel 8): loud buzzer beeps to find a lost drone
+RC8_OPTION,30
+# ===== THRUST AND MOTOR SPEED LIMITS =====
+# how thrust grows with throttle (0 = straight line, 1 = curve); 0.54 = Mission Planner value for 7-inch props
+MOT_THST_EXPO,0.54
+# first guess of hover throttle (25%); the FC learns the real value in flight
+MOT_THST_HOVER,0.25
+# manual modes: 0.1 (default) lets throttle win over keeping the drone level
+ATC_THR_MIX_MAN,0.1
+# top 5% of throttle is not used: motors give no more thrust there
+MOT_SPIN_MAX,0.95
+# motor speed when armed on the ground: 4%, set in guide step 9 from the motor test
+MOT_SPIN_ARM,0.04
+# lowest motor speed in flight: 8%, so 7-inch props never stall in a fast descent
+MOT_SPIN_MIN,0.08
+# FC learns hover throttle in flight: 2 = learn and save it
+MOT_HOVER_LEARN,2
+# ===== START PID GAINS (half of default: this drone is strong, hovers at 14% throttle) =====
+# roll rate P (reacts to tilt error): half of default 0.135; defaults made it wobble
+ATC_RAT_RLL_P,0.0675
+# roll rate I (removes slow drift): half of default 0.135
+ATC_RAT_RLL_I,0.0675
+# roll rate D (damps overshoot): half of default 0.0036
+ATC_RAT_RLL_D,0.0018
+# pitch rate P (reacts to tilt error): half of default 0.135
+ATC_RAT_PIT_P,0.0675
+# pitch rate I (removes slow drift): half of default 0.135
+ATC_RAT_PIT_I,0.0675
+# pitch rate D (damps overshoot): half of default 0.0036
+ATC_RAT_PIT_D,0.0018
+# ===== VIBRATION FILTERS =====
+# accelerometer smoothing: cuts shaking above 10 Hz (Mission Planner start value)
+INS_ACCEL_FILTER,10
+# gyro smoothing: cuts shaking above 57 Hz (Mission Planner value for 7-inch props)
+INS_GYRO_FILTER,57
+# roll D smoothing: cuts noise above 28.5 Hz (half of gyro filter)
+ATC_RAT_RLL_FLTD,28.5
+# roll target smoothing: stick input above 28.5 Hz is cut
+ATC_RAT_RLL_FLTT,28.5
+# pitch D smoothing: cuts noise above 28.5 Hz (half of gyro filter)
+ATC_RAT_PIT_FLTD,28.5
+# pitch target smoothing: stick input above 28.5 Hz is cut
+ATC_RAT_PIT_FLTT,28.5
+# yaw target smoothing: stick input above 28.5 Hz is cut
+ATC_RAT_YAW_FLTT,28.5
+# motor vibration filter (harmonic notch): 1 = on
+INS_HNTCH_ENABLE,1
+# notch follows real motor speed sent by the ESC: 3 = ESC telemetry
+INS_HNTCH_MODE,3
+# 1 = notch moves with motor speed (0 would freeze it)
+INS_HNTCH_REF,1
+# ===== LOGS =====
+# record raw gyro data of IMU 1, needed to see vibration in guide step 14
+INS_LOG_BAT_MASK,1
+# what the log records: default 180222 + fast attitude/IMU/notch (wobble check) + optical flow (stage 2)
+LOG_BITMASK,2506495
+# no log while disarmed: else every log download over USB makes a new file
+LOG_DISARMED,0
+# close the log at disarm: one flight = one file
+LOG_FILE_DSRMROT,1

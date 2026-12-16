@@ -1,0 +1,114 @@
+# stage 2 (GNSS + flow), ArduPilot Copter 4.7.3: Mission Planner Full Parameter List, Load from file
+# ===== GPS AND COMPASS (one puck on the tail) =====
+# GPS on: 1 = FC finds the GPS type by itself (stage 1 had 0 = off)
+GPS1_TYPE,1
+# compass on (stage 1 had 0 = off); needs reboot
+COMPASS_ENABLE,1
+# FC uses the compass to know where the nose points
+COMPASS_USE,1
+# compass is outside the FC (in the GPS puck), away from motor wires
+COMPASS_EXTERNAL,1
+# compass turn: 0 = none, the arrow on the puck points forward
+COMPASS_ORIENT,0
+# ===== FLOW SENSOR LINK (MicoAir MTF-02P on FC port 1) =====
+# FC port 1 talks to the flow sensor: 1 = MAVLink
+SERIAL1_PROTOCOL,1
+# flow sensor link speed: 115 = 115200 baud (the sensor's speed)
+SERIAL1_BAUD,115
+# port 1 does not pass messages to other ports: 2 = don't forward; else FC ignores the sensor
+MAV2_OPTIONS,2
+# ===== FLOW SENSOR (sees ground movement, for holding position without GPS) =====
+# flow data arrives on the port above: 5 = MAVLink
+FLOW_TYPE,5
+# flow sensor is 76 mm in front of the balance point, m
+FLOW_POS_X,0.076
+# flow sensor is 12 mm left of the balance point (minus = left), m
+FLOW_POS_Y,-0.012
+# flow sensor is 58 mm below the balance point, m
+FLOW_POS_Z,0.058
+# flow sensor turn: 0 = laser window forward; guide step 10 may change it to 18000
+FLOW_ORIENT_YAW,0
+# flow X-axis correction (OF.flowX in the log), 0.1% per step; guide step 10 sets it
+FLOW_FXSCALER,0
+# flow Y-axis correction (OF.flowY in the log), 0.1% per step; guide step 10 sets it
+FLOW_FYSCALER,0
+# ===== HEIGHT SENSOR (laser in the same MTF-02P, measures height above ground) =====
+# height data arrives on FC port 1: 10 = MAVLink
+RNGFND1_TYPE,10
+# height sensor looks down: 25 = down
+RNGFND1_ORIENT,25
+# height readings under 2 cm are ignored, m
+RNGFND1_MIN,0.02
+# height readings over 4 m are ignored (maker: 4 m in bright sun), m
+RNGFND1_MAX,4.0
+# sensor reads 77 mm when the drone stands on its legs, m
+RNGFND1_GNDCLR,0.077
+# height sensor is 76 mm in front of the balance point (inside the flow sensor), m
+RNGFND1_POS_X,0.076
+# height sensor is 12 mm left of the balance point (minus = left), m
+RNGFND1_POS_Y,-0.012
+# height sensor is 58 mm below the balance point, m
+RNGFND1_POS_Z,0.058
+# ===== WHERE THE FC GETS POSITION: 3 sets, switch SD picks one =====
+# codes below: 0 = none, 1 = barometer (air pressure) or compass for heading, 3 = GPS, 5 = flow sensor
+# set 1 (SD away from you), position from: 3 = GPS
+EK3_SRC1_POSXY,3
+# set 1, ground speed from: 3 = GPS
+EK3_SRC1_VELXY,3
+# set 1, height from: 1 = barometer
+EK3_SRC1_POSZ,1
+# set 1, up-down speed from: 3 = GPS
+EK3_SRC1_VELZ,3
+# set 1, heading from: 1 = compass
+EK3_SRC1_YAW,1
+# set 2 (SD middle, no GPS), position from: 0 = none, flow gives no position
+EK3_SRC2_POSXY,0
+# set 2, ground speed from: 5 = flow sensor
+EK3_SRC2_VELXY,5
+# set 2, height from: 1 = barometer
+EK3_SRC2_POSZ,1
+# set 2, up-down speed from: 0 = none, flow gives no up-down speed
+EK3_SRC2_VELZ,0
+# set 2, heading from: 1 = compass
+EK3_SRC2_YAW,1
+# set 3 (SD toward you) = GPS like set 1; gnss_guard.lua may switch to flow; position: 3 = GPS
+EK3_SRC3_POSXY,3
+# set 3, ground speed from: 3 = GPS
+EK3_SRC3_VELXY,3
+# set 3, height from: 1 = barometer
+EK3_SRC3_POSZ,1
+# set 3, up-down speed from: 3 = GPS
+EK3_SRC3_VELZ,3
+# set 3, heading from: 1 = compass
+EK3_SRC3_YAW,1
+# switch SD (channel 9) picks set 1, 2 or 3: 90 = EKF source set
+RC9_OPTION,90
+# ===== POSITION LOSS AND GPS JAMMING =====
+# FC lost its position in a mode that needs it (Loiter, Auto, RTL): 1 = lands
+FS_EKF_ACTION,1
+# how bad the position may get before that landing: 0.8 (default)
+FS_EKF_THRESH,0.8
+# FC lost every position and speed source: 1 = land at once (default 2 flies to a home that may be false)
+FS_DR_ENABLE,1
+# FC guesses position from wind for 10 s after that loss, then lands, s
+FS_DR_TIMEOUT,10
+# GPS jamming expected: after GPS returns, FC checks it before trusting it again
+EK3_OPTIONS,1
+# ===== FENCE (invisible wall around home) =====
+# fence on
+FENCE_ENABLE,1
+# fence shape: 3 = height ceiling + circle around home
+FENCE_TYPE,3
+# drone hits the fence: 2 = always lands (does not fly to a possibly false home)
+FENCE_ACTION,2
+# fence ceiling: 20 m above home, m
+FENCE_ALT_MAX,20
+# fence circle: 60 m from home, m
+FENCE_RADIUS,60
+# FC stops the drone 5 m before the fence, m
+FENCE_MARGIN,5
+# return-home (RTL) flies at 15 m, under the 20 m fence ceiling, m
+RTL_ALT_M,15
+# ===== WHAT THE LOG RECORDS =====
+# default 180222 + fast attitude/IMU/notch (wobble check) + optical flow (OF, step 10)
+LOG_BITMASK,2506495

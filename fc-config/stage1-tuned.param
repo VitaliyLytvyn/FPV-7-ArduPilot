@@ -1,0 +1,45 @@
+# stage 1 tuned values from the FC (2026-12-12 AutoTune): load after stage1-fc-v1v2.param
+# ===== ROLL (tilt left-right), found by AutoTune =====
+# roll rate P: how hard the FC pushes back against a roll error
+ATC_RAT_RLL_P,0.04061972
+# roll rate I: removes a slow steady roll drift
+ATC_RAT_RLL_I,0.04061972
+# roll rate D: damps roll overshoot
+ATC_RAT_RLL_D,0.0008956
+# roll angle P: turns a roll angle error into a roll speed request
+ATC_ANG_RLL_P,17.22031
+# fastest roll speed-up the FC asks for, deg/s per s
+ATC_ACC_R_MAX,3121.378
+# ===== PITCH (tilt forward-back), found by AutoTune =====
+# pitch rate P: how hard the FC pushes back against a pitch error
+ATC_RAT_PIT_P,0.0451208
+# pitch rate I: removes a slow steady pitch drift
+ATC_RAT_PIT_I,0.0451208
+# pitch rate D: damps pitch overshoot
+ATC_RAT_PIT_D,0.001044604
+# pitch angle P: turns a pitch angle error into a pitch speed request
+ATC_ANG_PIT_P,14.16719
+# fastest pitch speed-up the FC asks for, deg/s per s
+ATC_ACC_P_MAX,2521.971
+# ===== YAW (turn left-right), found by AutoTune =====
+# yaw rate P: how hard the FC pushes back against a yaw error
+ATC_RAT_YAW_P,0.1398089
+# yaw rate I: removes a slow steady yaw drift
+ATC_RAT_YAW_I,0.01398089
+# yaw rate D: 0, AutoTune mode Yaw(E) does not use it
+ATC_RAT_YAW_D,0
+# yaw error smoothing, Hz; AutoTune mode Yaw(E) tunes this instead of D
+ATC_RAT_YAW_FLTE,1.617668
+# yaw angle P: turns a heading error into a yaw speed request
+ATC_ANG_YAW_P,4.612431
+# fastest yaw speed-up the FC asks for, deg/s per s
+ATC_ACC_Y_MAX,384.9504
+# ===== OTHER VALUES FOUND IN FLIGHT =====
+# hover throttle the FC learned (14%); saves learning it again after a reload
+MOT_THST_HOVER,0.1443796
+# vibration filter on motor harmonics 1, 2 and 3 (1 + 2 + 4 = 7); guide step 14.4
+INS_HNTCH_HMNCS,7
+# VTX low power until the first arm, then full power until battery out; guide step 12
+VTX_OPTIONS,3
+# VTX power for flight: 25 = 250 mW on this VTX (not 250, FC turns that into 500 mW); guide step 12
+VTX_POWER,25
