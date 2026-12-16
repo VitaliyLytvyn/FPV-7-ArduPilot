@@ -1,0 +1,1254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stage 1 exploded 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #d3d8de; color: #1b1f24; font: 14px system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  .card { position: fixed; background: #ffffffe6; padding: 10px 12px; border-radius: 6px; box-shadow: 0 1px 4px #0003; }
+  #panel { top: 10px; left: 10px; width: 262px; max-height: calc(100% - 170px); overflow-y: auto; }
+  #panel h1 { font-size: 14px; margin: 0 0 6px; }
+  #panel label { display: block; margin: 2px 0; cursor: pointer; }
+  #panel button { margin: 2px 2px 2px 0; background: #eef0f2; border: 1px solid #9aa3ad; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+  #panel button.on { background: #ffd9b8; border-color: #d98a4a; }
+  #panel hr { border: 0; border-top: 1px solid #d0d4d8; margin: 8px 0; }
+  #panel p { margin: 4px 0; color: #4a535c; font-size: 12.5px; }
+  #panel input[type=range] { width: 100%; margin: 2px 0 4px; }
+  #stepname { margin: 4px 0 0; font-weight: 600; font-size: 13px; min-height: 2.6em; }
+  #legend { top: 50px; right: 10px; width: 330px; max-height: calc(100% - 90px); overflow-y: auto; font-size: 12.5px; padding: 8px 10px 8px 8px; }
+  #legend h2 { font-size: 12.5px; margin: 8px 0 3px; color: #4a535c; text-transform: none; letter-spacing: 0; }
+  #legend h2:first-child { margin-top: 0; }
+  .row { display: flex; gap: 7px; padding: 3px 4px; border-radius: 4px; cursor: pointer; align-items: flex-start; }
+  .row:hover, .row.sel { background: #ffe6cf; }
+  .row .d { color: #5a646e; font-size: 11.5px; line-height: 1.3; }
+  .row .t { line-height: 1.25; }
+  .row .q { color: #5a646e; }
+  .no { flex: 0 0 auto; min-width: 20px; height: 20px; border-radius: 10px; background: #14181c; color: #fff; font-size: 11px; line-height: 20px; text-align: center; border: 1.5px solid #fff; box-sizing: border-box; padding: 0 3px; }
+  .no.a { background: #b85a00; }
+  .mk { position: fixed; pointer-events: auto; cursor: pointer; transform: translate(-50%, -50%); }
+  .mk.sel .no { background: #ff7a1a; transform: scale(1.35); }
+  .mk .nm { display: none; position: absolute; left: 24px; top: -2px; white-space: nowrap; font-size: 12px; background: #ffffffe0; border: 1px solid #8f98a2; border-radius: 4px; padding: 0 5px; line-height: 18px; }
+  body.names .mk .nm, .mk.sel .nm { display: block; }
+  #tip { position: fixed; pointer-events: none; background: #14181ce6; color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 12.5px; display: none; max-width: 340px; z-index: 5; }
+  #info { left: 10px; bottom: 36px; font-size: 13px; }
+  #info table { border-collapse: collapse; }
+  #info td { padding: 1px 0 1px 14px; }
+  #info td:first-child { padding-left: 0; color: #4a535c; }
+  #info td:last-child { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #help { position: fixed; bottom: 8px; left: 10px; color: #3d454e; font-size: 13px; }
+  body.hide-ui #panel, body.hide-ui #legend, body.hide-ui #info, body.hide-ui #help, body.hide-ui #i18n-toggle { display: none !important; }
+</style>
+</head>
+<body>
+<div id="panel" class="card">
+  <h1>Stage 1 quad, exploded · 3D (mm)</h1>
+  <div id="views"><button data-v="iso">3D</button><button data-v="iso2">3D rear</button><button data-v="side">Side</button><button data-v="front">Front</button><button data-v="top">Top</button><button data-v="below">Below</button></div>
+  <hr>
+  <div>Exploded view <span id="ev">100</span> %</div>
+  <input type="range" id="explode" min="0" max="100" value="100">
+  <button id="exbtn">Assemble</button>
+  <hr>
+  <div>Build step:</div>
+  <input type="range" id="step" min="1" max="8" value="8" step="1">
+  <div id="stepname"></div>
+  <hr>
+  <label><input type="checkbox" id="mk" checked> part numbers</label>
+  <label><input type="checkbox" id="nm"> part names</label>
+  <label><input type="checkbox" id="cab" checked> wires</label>
+  <label><input type="checkbox" id="gd" checked> guide lines</label>
+  <label><input type="checkbox" id="pc" checked> plate C</label>
+  <label><input type="checkbox" id="disc"> prop discs</label>
+  <label><input type="checkbox" id="gnd" checked> ground</label>
+  <label><input type="checkbox" id="cages" checked> outlines on assumed parts</label>
+  <hr>
+  <p data-ua="&lt;b style=&quot;color:#ff7a1a&quot;&gt;▮ помаранчевий контур&lt;/b&gt; = розмір або форма припущені [A]&lt;br&gt;Без контуру = розмір із джерела (паспорт рами, креслення або даташит виробника). Дрібні деталі на платах (мікросхеми, конденсатори) — ілюстрація: контур плати й висота з джерела."><b style="color:#ff7a1a">▮ orange outline</b> = size or shape assumed [A]<br>No outline = size from a source (frame passport, maker drawing or datasheet). Small parts on the boards (chips, capacitors) are illustration: the board outline and height come from the source.</p>
+  <p data-ua="Рознесення: кожен вузол зсувається вздовж своєї осі кріплення. Штрихові лінії = осі гвинтів. Дроти розтягуються між вузлами.">Explode: each assembly moves along its fastener axis. Dashed lines = screw axes. Wires stretch between assemblies.</p>
+</div>
+<div id="legend" class="card"></div>
+<div id="info" class="card"><table>
+  <tr><td>Dry mass</td><td id="i_dry"></td></tr>
+  <tr><td>With battery</td><td id="i_all"></td></tr>
+  <tr><td>Battery centre (CG 1.2 mm behind the crossing)</td><td id="i_cg"></td></tr>
+  <tr><td>Parts drawn</td><td id="i_n"></td></tr>
+</table></div>
+<div id="help">drag = rotate · right-drag / shift-drag = pan · wheel = zoom · click a number = select</div>
+<div id="labels"></div>
+<div id="tip"></div>
+<script src="translations.js"></script>
+<script src="three.min.js"></script>
+<script src="frame_outlines.js"></script>
+<script>
+// Stage 1 exploded view. Numbers copied from stage1_3d.html (= tools/frame_layout.py); parts from datasheets/drawings, sizes in tools/docs/VISUAL-SIZES.md
+// project axes: y = mm from the plate front, x = from the centre line, z = above the arm top. three axes: X = x, Y = z, Z = y
+const L = 180, CROSS = 102.1;
+const ARM_R = (() => { const h = KR7.D.holes.find(h => Math.max(...h.map(p => p[0])) - Math.min(...h.map(p => p[0])) > 7); return h.reduce((s, p) => s + p[1], 0) / h.length; })();
+const MOTORS = [-1, 1].flatMap(a => [-1, 1].map(b => [CROSS + a * ARM_R / Math.SQRT2, b * ARM_R / Math.SQRT2]));
+const STANDOFFS = [[4.6, 10.0], [63.1, 19.2], [143.8, 16.5], [176.1, 12.0]];
+const RX_BOX = [136, 158, 6.5, 23, 27];  // = RX_BOX in frame_layout.py
+const PROP_R = 88.9, PROP_Z = [20, 26.8];
+const LEG_D = ARM_R / Math.SQRT2, LEG_Z = -66;
+const LEG_PROFILE = [[1.7, -15.2], [10, -15.2], [10, -18.2], [8, -20.2], [6.5, -50], [6.9, -55], [8, -59], [9.5, -62], [10.5, -64.3], [10.6, -65.3], [10.2, -66], [4, -66], [4, -19.2], [1.7, -19.2], [1.7, -15.2]];
+const PLATE_C_TOP = 30;
+const BATT = [145, 45, 65, 870];
+const XT60_X = [27.5, 36.7], XT60_Y = [35.2, 51.6], XT60_Z = [29.2, 49.4, 61.5], XT60_PINS_X = 32.1, XT60_PIN_Y = [39.7, 46.9];
+const ESC_TAB_Y = [74.2, 80.2], ESC_PAD_Y = 77.2, ESC_PAD_X = [-5.15, 5.15], ESC_TAB_W = 18.7, FAR_BEND_X0 = 0.5, W12_OD = 4.5;
+const CAP_YC = 68.7, CAP_D = 10, CAP_H = 20, CAP_Z0 = 4.0;
+const BUZZ = [8.5, 25.5, 11.5, 31.0, 48.0], BUZZ_Y = 17.0;  // JHE42B 23x17x17 [A] (= frame_layout.py)
+const BUZZ_ROUTE = [[14.68, 0, 33], [14.68, 6, 26.5], [30, 9, 26.5], [88, 9, 26.5], [90.5, 9.5, 23.5], [103, 10.5, 23.5], [105, 12.5, 21.16], [107.2, 14.7, 20.16]];  // y, x, z: slot, under plate C, 5V pad (V1/V3)
+const FC_BOX = [83.4, 119.4, 14.16, 19.36, 18.0], RX_WIRES = [[159.5, -3, 23], [161, -9.5, 25], [160.5, -26, 24.5], [104.5, -26, 23.5], [97.55, -21, 25], [95.25, -17.5, 24], [93.85, -15.5, 21.76]];  // = FC_BOX, RX wires in frame_layout.py
+const STACK = { DAMP_H: 8.0, DAMP_TOP_F: 1.3, DAMP_OD: 5.8, DAMP_SLIT: 0.5, GROOVE: 1.6, SPACER_H: 3.0, SPACER_OD: 7.0, NUT_T: 2.4, NUT_R: 3.2, Z0: 3.06, ESC_LIFT: 1.56, ESC_DAMP_H: 6.6, ESC_DAMP_F: 2.5, ESC_DAMP_OD: 6.0, CUT: 5.0 }, MOTOR_WIRES = [[[29.33,73.2,1],[32.86,69.66,1],[36.4,66.13,1],[39.93,62.59,1],[43.47,59.06,1],[47,55.52,1],[50.54,51.98,1],[54.08,48.45,1],[57.61,44.91,1],[61.15,41.38,1],[64.68,37.84,1],[68.22,34.31,1],[71.75,30.77,1],[75.29,27.24,1],[78.82,23.7,1],[78.82,23.7,2.9],[78.82,23.7,4.8],[78.82,23.7,6.7],[78.82,23.7,8.6],[86.35,19,8.6]],[[32.44,73.2,1],[35.97,69.66,1],[39.51,66.13,1],[43.04,62.59,1],[46.58,59.06,1],[50.12,55.52,1],[53.65,51.98,1],[57.19,48.45,1],[60.72,44.91,1],[64.26,41.38,1],[67.79,37.84,1],[71.33,34.31,1],[74.86,30.77,1],[78.4,27.24,1],[81.94,23.7,1],[81.94,23.7,2.9],[81.94,23.7,4.8],[81.94,23.7,6.7],[81.94,23.7,8.6],[88.35,19,8.6]],[[35.55,73.2,1],[39.08,69.66,1],[42.62,66.13,1],[46.16,62.59,1],[49.69,59.06,1],[53.23,55.52,1],[56.76,51.98,1],[60.3,48.45,1],[63.83,44.91,1],[67.37,41.38,1],[70.9,37.84,1],[74.44,34.31,1],[77.98,30.77,1],[81.51,27.24,1],[85.05,23.7,1],[85.05,23.7,2.9],[85.05,23.7,4.8],[85.05,23.7,6.7],[85.05,23.7,8.6],[90.35,19,8.6]]], MOTOR_TIPS = [[[86.35,18,8.6],[86.35,16,8.6]],[[88.35,18,8.6],[88.35,16,8.6]],[[90.35,18,8.6],[90.35,16,8.6]]];  // = STACK, MOTOR_* in frame_layout.py / frame_3d.html
+const ESC_DAMP_TOP = STACK.Z0 + STACK.ESC_DAMP_H, SO_TOP = ESC_DAMP_TOP + STACK.SPACER_H, DAMP_TOP = SO_TOP + STACK.DAMP_H, NUT_TOP = DAMP_TOP + STACK.NUT_T;
+const FC_PADS = { BUZ5V: [109.7, 14.7], BUZ: [107.2, 14.7], BUZG: [104.6, 14.7], R1: [84.2, 11.4], T1: [84.2, 8.8], V5r: [84.2, -4.2], Gr: [84.2, -6.7], CL1: [113.0, -17.3], DA1: [110.5, -17.3], G2: [107.9, -17.3], V45: [105.3, -17.3], R2: [102.8, -17.3], T2: [100.2, -17.3], Gx: [97.7, -14.7], V5x: [95.1, -14.7], V45x: [95.1, -17.3], R6: [92.5, -17.3], T6: [90.0, -17.3] };  // y, x of FC_PADS in frame_layout.py
+const S1_MASSES = [[175, 96], [190.4, CROSS], [89.2, CROSS], [38.8, CROSS], [13.8, CROSS], [4, CROSS], [65.8, CROSS], [14, XT60_PIN_Y[0] + 3.5], [5, (RX_BOX[0] + RX_BOX[1]) / 2], [7.5, 189.8], [18.5, 26.4], [3.2, -40], [8.5, BUZZ_Y], [39.1, (39.6 + 11.6) / 2]];  // carrier + 4 washers P20 (CAR_G, TRAY_Y[0], SHELF_END in frame_layout.py)
+const S1_BATT_Y = 107.5;  // BATT_MARK in frame_layout.py: one pack mark for every stage
+const BY = [S1_BATT_Y - BATT[0] / 2, S1_BATT_Y + BATT[0] / 2];
+const RUB_T = 2.0, STRAP_T = 1.5, PAD_T = RUB_T;  // = PAD_T in frame_layout.py: pack sits straight on the silicone patches, straps run under plate C
+const BATT_Z = [PLATE_C_TOP + PAD_T, PLATE_C_TOP + PAD_T + BATT[2]];
+const BATT_LEAD_OUT = 4, BATT_EXIT_DROP = 12, STRAP_C = [48.5, 102.1];
+// polylines [y, x, z] copied from frame_layout.py --bodies (battery lead minus/plus, balance lead, ESC pigtail minus/plus)
+const BATT_LEAD_MINUS = [[39,-4.09,83.41],[31,-4.09,83.41],[29.91,-4.06,83.41],[28.82,-3.95,83.41],[27.75,-3.77,83.41],[26.68,-3.52,83.41],[25.64,-3.21,83.41],[24.62,-2.82,83.41],[23.62,-2.37,83.41],[22.66,-1.86,83.41],[21.73,-1.28,83.41],[20.84,-0.64,83.41],[20,0.05,83.41],[19.2,0.8,83.41],[18.46,1.59,83.41],[17.77,2.44,83.41],[17.13,3.32,83.41],[16.55,4.25,83.41],[16.04,5.21,83.41],[15.59,6.21,83.41],[15.2,7.23,83.41],[14.89,8.27,83.41],[14.64,9.34,83.41],[14.46,10.41,83.41],[14.35,11.5,83.41],[14.32,12.59,83.41],[14.35,13.68,83.41],[14.46,14.77,83.41],[14.64,15.85,83.41],[14.89,16.91,83.41],[15.2,17.95,83.41],[15.59,18.97,83.41],[16.04,19.97,83.41],[16.55,20.93,83.41],[17.13,21.86,83.41],[17.77,22.75,83.41],[18.46,23.59,83.41],[19.2,24.39,83.41],[20,25.13,83.41],[20.84,25.83,83.41],[21.73,26.46,83.41],[22.66,27.04,83.41],[23.62,27.55,83.41],[24.62,28,83.41],[25.64,28.39,83.41],[26.68,28.7,83.41],[27.75,28.95,83.41],[28.82,29.13,83.41],[29.91,29.24,83.41],[31,29.27,83.41],[26.2,29.27,83.41],[26.53,29.27,83.4],[26.86,29.28,83.39],[27.19,29.28,83.37],[27.52,29.29,83.34],[27.85,29.29,83.31],[28.18,29.3,83.26],[28.51,29.31,83.21],[28.83,29.33,83.15],[29.16,29.34,83.08],[29.48,29.36,83],[29.8,29.38,82.92],[30.12,29.39,82.83],[30.43,29.42,82.73],[30.75,29.44,82.62],[31.06,29.46,82.5],[31.37,29.49,82.38],[31.67,29.52,82.25],[31.97,29.54,82.11],[32.27,29.57,81.97],[32.56,29.61,81.81],[32.85,29.64,81.66],[33.14,29.68,81.49],[33.42,29.71,81.31],[33.7,29.75,81.13],[33.97,29.79,80.95],[34.24,29.83,80.75],[34.51,29.87,80.55],[34.76,29.91,80.34],[35.02,29.96,80.13],[35.27,30.01,79.91],[35.51,30.05,79.69],[35.75,30.1,79.45],[35.98,30.15,79.22],[36.2,30.2,78.98],[36.42,30.25,78.73],[36.64,30.31,78.47],[36.84,30.36,78.21],[37.04,30.42,77.95],[37.24,30.47,77.68],[37.42,30.53,77.41],[37.61,30.59,77.13],[37.78,30.65,76.85],[37.95,30.71,76.56],[38.11,30.77,76.27],[38.26,30.83,75.98],[38.4,30.89,75.68],[38.54,30.95,75.38],[38.67,31.02,75.08],[38.8,31.08,74.77],[38.91,31.15,74.46],[39.02,31.21,74.14],[39.12,31.28,73.83],[39.21,31.35,73.51],[39.3,31.41,73.19],[39.37,31.48,72.87],[39.44,31.55,72.54],[39.5,31.62,72.22],[39.55,31.69,71.89],[39.6,31.75,71.56],[39.63,31.82,71.23],[39.66,31.89,70.9],[39.68,31.96,70.57],[39.7,32.03,70.24],[39.7,32.1,69.91],[39.7,32.1,65.5]];
+const BATT_LEAD_PLUS = [[39,-0.91,86.59],[31,-0.91,86.59],[30.12,-0.88,86.59],[29.24,-0.79,86.59],[28.37,-0.65,86.59],[27.51,-0.45,86.59],[26.66,-0.19,86.59],[25.83,0.12,86.59],[25.03,0.48,86.59],[24.25,0.9,86.59],[23.5,1.37,86.59],[22.78,1.88,86.59],[22.1,2.44,86.59],[21.45,3.05,86.59],[20.85,3.69,86.59],[20.29,4.37,86.59],[19.78,5.09,86.59],[19.31,5.84,86.59],[18.89,6.62,86.59],[18.53,7.42,86.59],[18.22,8.25,86.59],[17.96,9.1,86.59],[17.76,9.96,86.59],[17.62,10.83,86.59],[17.53,11.71,86.59],[17.5,12.59,86.59],[17.53,13.47,86.59],[17.62,14.35,86.59],[17.76,15.22,86.59],[17.96,16.09,86.59],[18.22,16.93,86.59],[18.53,17.76,86.59],[18.89,18.56,86.59],[19.31,19.34,86.59],[19.78,20.09,86.59],[20.29,20.81,86.59],[20.85,21.49,86.59],[21.45,22.14,86.59],[22.1,22.74,86.59],[22.78,23.3,86.59],[23.5,23.82,86.59],[24.25,24.28,86.59],[25.03,24.7,86.59],[25.83,25.06,86.59],[26.66,25.37,86.59],[27.51,25.63,86.59],[28.37,25.83,86.59],[29.24,25.98,86.59],[30.12,26.06,86.59],[31,26.09,86.59],[33.4,26.09,86.59],[33.73,26.09,86.59],[34.06,26.1,86.57],[34.39,26.11,86.55],[34.72,26.12,86.53],[35.05,26.14,86.49],[35.38,26.16,86.44],[35.71,26.18,86.39],[36.03,26.21,86.33],[36.36,26.24,86.26],[36.68,26.27,86.19],[37,26.31,86.1],[37.32,26.35,86.01],[37.63,26.39,85.91],[37.95,26.44,85.8],[38.26,26.49,85.69],[38.57,26.55,85.56],[38.87,26.61,85.43],[39.17,26.67,85.29],[39.47,26.73,85.15],[39.76,26.8,85],[40.05,26.87,84.84],[40.34,26.95,84.67],[40.62,27.02,84.5],[40.9,27.1,84.32],[41.17,27.19,84.13],[41.44,27.27,83.93],[41.71,27.36,83.73],[41.96,27.45,83.53],[42.22,27.55,83.31],[42.47,27.65,83.09],[42.71,27.75,82.87],[42.95,27.85,82.64],[43.18,27.96,82.4],[43.4,28.06,82.16],[43.62,28.18,81.91],[43.84,28.29,81.66],[44.04,28.4,81.4],[44.24,28.52,81.13],[44.44,28.64,80.86],[44.62,28.76,80.59],[44.81,28.89,80.31],[44.98,29.01,80.03],[45.15,29.14,79.75],[45.31,29.27,79.45],[45.46,29.4,79.16],[45.6,29.53,78.86],[45.74,29.66,78.56],[45.87,29.8,78.26],[46,29.94,77.95],[46.11,30.08,77.64],[46.22,30.22,77.33],[46.32,30.36,77.01],[46.41,30.5,76.69],[46.5,30.64,76.37],[46.57,30.78,76.05],[46.64,30.93,75.72],[46.7,31.07,75.4],[46.75,31.22,75.07],[46.8,31.36,74.74],[46.83,31.51,74.41],[46.86,31.66,74.08],[46.88,31.81,73.75],[46.9,31.95,73.42],[46.9,32.1,73.09],[46.9,32.1,65.5]];
+const BAL_LEAD_PTS = [[39,-8.5,85],[31,-8.5,85],[30.1,-8.5,85.06],[29.21,-8.5,85.24],[28.36,-8.5,85.53],[27.55,-8.5,85.92],[26.8,-8.5,86.43],[26.12,-8.5,87.02],[25.53,-8.5,87.7],[25.02,-8.5,88.45],[24.63,-8.5,89.26],[24.34,-8.5,90.11],[24.16,-8.5,91],[24.1,-8.5,91.9],[24.16,-8.5,92.8],[24.34,-8.5,93.69],[24.63,-8.5,94.54],[25.02,-8.5,95.35],[25.53,-8.5,96.1],[26.12,-8.5,96.78],[26.8,-8.5,97.37],[27.55,-8.5,97.88],[28.36,-8.5,98.27],[29.21,-8.5,98.56],[30.1,-8.5,98.74],[31,-8.5,98.8],[75.32,-8.5,98.8]];
+const PIG_MINUS = [[39.7,32.1,29.2],[39.72,32.1,28.33],[39.77,32.1,27.47],[39.85,32.1,26.6],[39.97,32.1,25.74],[40.12,32.1,24.89],[40.31,32.1,24.04],[40.53,32.1,23.2],[40.78,32.1,22.37],[41.07,32.1,21.55],[41.38,32.1,20.74],[41.73,32.1,19.95],[42.11,32.1,19.17],[42.52,32.1,18.4],[42.96,32.1,17.65],[43.42,32.1,16.92],[43.92,32.1,16.21],[44.44,32.1,15.52],[45,32.1,14.85],[45.57,32.1,14.2],[46.17,32.1,13.57],[46.8,32.1,12.97],[47.45,32.1,12.4],[48.12,32.1,11.84],[48.81,32.1,11.32],[49.52,32.1,10.82],[50.25,32.1,10.36],[51,32.1,9.92],[51.77,32.1,9.51],[52.55,32.1,9.13],[53.34,32.1,8.78],[54.15,32.1,8.47],[54.97,32.1,8.18],[55.8,32.1,7.93],[56.64,32.1,7.71],[57.49,32.1,7.52],[58.34,32.1,7.37],[59.2,32.1,7.25],[60.07,32.1,7.17],[60.93,32.1,7.12],[61.8,32.1,7.1],[54.15,32.1,7.1],[55.05,32.08,7.1],[55.96,32.03,7.1],[56.86,31.94,7.1],[57.76,31.82,7.1],[58.65,31.66,7.1],[59.53,31.46,7.1],[60.41,31.23,7.1],[61.27,30.97,7.1],[62.13,30.68,7.1],[62.97,30.35,7.1],[63.8,29.98,7.1],[64.61,29.59,7.1],[65.41,29.16,7.1],[66.19,28.7,7.1],[66.96,28.22,7.1],[67.7,27.7,7.1],[68.42,27.15,7.1],[69.12,26.58,7.1],[69.8,25.98,7.1],[70.45,25.35,7.1],[71.08,24.7,7.1],[71.68,24.02,7.1],[72.25,23.32,7.1],[72.8,22.6,7.1],[73.32,21.86,7.1],[73.8,21.09,7.1],[74.26,20.31,7.1],[74.69,19.51,7.1],[75.08,18.7,7.1],[75.45,17.87,7.1],[75.78,17.03,7.1],[76.07,16.17,7.1],[76.33,15.31,7.1],[76.56,14.43,7.1],[76.76,13.55,7.1],[76.92,12.66,7.1],[77.04,11.76,7.1],[77.13,10.86,7.1],[77.18,9.95,7.1],[77.2,9.05,7.1],[77.2,9.05,7.1]];
+const PIG_PLUS = [[46.9,32.1,29.2],[46.91,32.1,28.67],[46.94,32.1,28.14],[46.99,32.1,27.61],[47.07,32.1,27.09],[47.16,32.1,26.57],[47.27,32.1,26.05],[47.41,32.1,25.54],[47.56,32.1,25.03],[47.73,32.1,24.53],[47.93,32.1,24.03],[48.14,32.1,23.55],[48.37,32.1,23.07],[48.62,32.1,22.6],[48.89,32.1,22.15],[49.18,32.1,21.7],[49.48,32.1,21.26],[49.8,32.1,20.84],[50.13,32.1,20.43],[50.49,32.1,20.04],[50.85,32.1,19.65],[51.24,32.1,19.29],[51.63,32.1,18.93],[52.04,32.1,18.6],[52.46,32.1,18.28],[52.9,32.1,17.98],[53.35,32.1,17.69],[53.8,32.1,17.42],[54.27,32.1,17.17],[54.75,32.1,16.94],[55.23,32.1,16.73],[55.73,32.1,16.53],[56.23,32.1,16.36],[56.74,32.1,16.21],[57.25,32.1,16.07],[57.77,32.1,15.96],[58.29,32.1,15.87],[58.81,32.1,15.79],[59.34,32.1,15.74],[59.87,32.1,15.71],[60.4,32.1,15.7],[63.7,32.1,15.7],[64.23,32.09,15.7],[64.76,32.06,15.7],[65.29,32.01,15.7],[65.81,31.93,15.7],[66.33,31.84,15.7],[66.85,31.73,15.7],[67.36,31.59,15.7],[67.87,31.44,15.7],[68.37,31.27,15.7],[68.87,31.07,15.7],[69.35,30.86,15.7],[69.83,30.63,15.7],[70.3,30.38,15.7],[70.75,30.11,15.7],[71.2,29.82,15.7],[71.64,29.52,15.7],[72.06,29.2,15.7],[72.47,28.87,15.7],[72.86,28.51,15.7],[73.25,28.15,15.7],[73.61,27.76,15.7],[73.97,27.37,15.7],[74.3,26.96,15.7],[74.62,26.54,15.7],[74.92,26.1,15.7],[75.21,25.65,15.7],[75.48,25.2,15.7],[75.73,24.73,15.7],[75.96,24.25,15.7],[76.17,23.77,15.7],[76.37,23.27,15.7],[76.54,22.77,15.7],[76.69,22.26,15.7],[76.83,21.75,15.7],[76.94,21.23,15.7],[77.03,20.71,15.7],[77.11,20.19,15.7],[77.16,19.66,15.7],[77.19,19.13,15.7],[77.2,18.6,15.7],[77.2,0.5,15.7],[77.2,0.1,15.69],[77.2,-0.31,15.68],[77.2,-0.71,15.65],[77.2,-1.12,15.6],[77.2,-1.52,15.55],[77.2,-1.92,15.48],[77.2,-2.31,15.4],[77.2,-2.71,15.31],[77.2,-3.1,15.21],[77.2,-3.49,15.1],[77.2,-3.87,14.97],[77.2,-4.25,14.84],[77.2,-4.63,14.69],[77.2,-5,14.53],[77.2,-5.37,14.36],[77.2,-5.73,14.18],[77.2,-6.09,13.98],[77.2,-6.44,13.78],[77.2,-6.78,13.57],[77.2,-7.12,13.34],[77.2,-7.45,13.11],[77.2,-7.77,12.87],[77.2,-8.09,12.62],[77.2,-8.4,12.35],[77.2,-8.7,12.08],[77.2,-8.99,11.8],[77.2,-9.27,11.51],[77.2,-9.55,11.22],[77.2,-9.81,10.91],[77.2,-10.07,10.6],[77.2,-10.32,10.28],[77.2,-10.56,9.95],[77.2,-10.78,9.61],[77.2,-11,9.27],[77.2,-11.21,8.92],[77.2,-11.4,8.57],[77.2,-11.59,8.21],[77.2,-11.76,7.85],[77.2,-11.93,7.47],[77.2,-12.08,7.1]];
+
+const DRY_G = S1_MASSES.reduce((s, [m]) => s + m, 0);
+const STUD_TOP = 24.5, SEAT_Z = STUD_TOP - 35, WASHER_T = 0.5;  // = STUD_TIP in frame_layout.py: M3x35 head seat z -10.5 on a P20 washer in the carrier counterbore
+const CAR_Z = [-11.0, -9.0], CAR_HW = 32.5, CAR_Y = [11.6, 149.6], CAR_G = 39.1;  // = CAR_Z, CAR_HW, TRAY_Y[0], SHELF_END, CAR_G in frame_layout.py
+const CBORE_D = 7.4, CBORE_H = 1.0, STACK_D = 3.4, FAN_D = 30.0, FAN_Y = 104.2, RIB_X = 31.5, RIB_T = 2.0, RIB_H = 17.0, PI_PCB_TOP = -31.0;
+const NOTCH = [124.2, 137.6, -32.5, -21.5], CORNER_CUT = [137.6, 149.6, -28.0], PI_HOLES = [[-24.5, 141.1], [-24.5, 83.1], [24.5, 141.1], [24.5, 83.1]];
+const OV_X = [1.0, 26.0], OV_Y = [14.14, 38.0], OV_Z = [-15.6, -14.0], OV_PAD_D = 6.0, OV_HOLES = [[2.0, 2.0], [23.0, 2.0], [2.0, 14.5], [23.0, 14.5]];
+const MTF_SLOT = [-18.8, -10.8, 39.7, 43.7], MTF_TIES = [[-15.4, 47.7], [-25.4, 47.7]], REAR_TIES = [22.5, 5.5], COIL_R = 4.5, COIL_Z = [11.5, 19.88], UART_COIL_Z = [3.5, 19.0];  // = make_parts.py, COIL_* in frame_layout.py
+const R2 = Math.SQRT2, T_BAR = 55, FEEDER = 65, AT = 54, AOFF = 15.9, AZ = 3, ARM_HW_AT = 6.1, HOLDER_LEN = 10;
+const VTX_JACK = [-3, 9], VTX_PLUG_END_Y = 2.4, VTX_REAR_Y = 8.4, VTX_SHRINK_Y = -12.6, ANT_LEAD_R = 1.3, ANT_BULB_R = 5.25;  // = VTX_JACK, VTX_PLUG_END, ANT_LEAD_R, ANT_BULB_R in frame_layout.py
+const ANT_LEAD = [[2.4,-3.0,9.0],[-17.6,-3.0,9.0],[-18.38,-3.0,9.03],[-19.16,-3.0,9.14],[-19.93,-3.0,9.31],[-20.68,-3.0,9.54],[-21.4,-3.0,9.84],[-22.1,-3.0,10.21],[-55.6,-3.0,29.55]];  // y, x, z = body "VTX antenna lead" in frame_layout.py --bodies
+const ANT_BULB = [[-38.28,-3.0,19.5],[-55.6,-3.0,29.5]];  // y, x, z = body "VTX antenna bulb": base, tip
+const ANT_TIE = [-14.66, -0.5, 0.3, 6.5, 11.5];  // x0, x1, y, z0, z1 = body "VTX antenna tie"
+const VTX_BTIES = [[-17.6,11.0,18.6,5.2,2.5,1.2],[17.6,11.0,18.6,5.2,2.5,1.2],[-16.7,42.0,18.6,5.2,2.5,1.2],[16.7,42.0,18.6,5.2,2.5,1.2],[-17.6,11.0,-0.6,5.2,2.5,1.2],[17.6,11.0,-0.6,5.2,2.5,1.2],[-16.7,42.0,-0.6,5.2,2.5,1.2],[16.7,42.0,-0.6,5.2,2.5,1.2],[-19.6,11.0,9.0,1.2,2.5,20.4],[19.6,11.0,9.0,1.2,2.5,20.4],[-18.7,42.0,9.0,1.2,2.5,20.4],[18.7,42.0,9.0,1.2,2.5,20.4]];  // x, y, z centre + size x, y, z = bodies "VTX board tie top / bottom / side" (4 corner ties P35)
+const VTX_TIP = [-55.6, 29.5];  // = VTX_TIP in frame_layout.py (S2 antenna tip y, z)
+const VTX_CONN = [1.3,10.7,44.4,50.0,5.0,9.5];  // x0, x1, y0, y1, z0, z1 = VTX_CONN in frame_layout.py
+const VTX_WIRES = [[118.4,-11.6,19.76],[112.0,-3.0,20.96],[86.0,-3.0,20.96],[83.0,-3.0,20.0],[77.5,-10.5,18.5],[63.0,-10.5,18.0],[57.0,-5.0,17.0],[53.0,3.5,12.0],[50.0,6.0,8.0]];  // y, x, z = VTX_WIRES in frame_layout.py
+const VTX_FIX = { W1: [98, -3] };  // y, x = VTX_FIX in frame_layout.py
+const VTX_PADS = { V9: [115.9, -4.1], VTx: [118.4, -11.6], Gv: [115.9, -11.7], T4: [84.2, -1.7] };  // y, x of VTX_PADS in frame_layout.py
+const VTX_WIRE_R = 1.2, VTX_TAB = 16, VTX_FOAM_X = [[-14, -8], [8, 14]];  // = VTX_FOAM_X in frame_layout.py
+const VTX_STUB_CUT = 5, VTX_STUB_L = 4.2, VTX_STUB_R = 0.83, VTX_STUB_OFF = 0.9;  // = VTX_STUB_* in frame_layout.py, body "VTX wire stubs": 2 unused wires cut 5 mm from the plug, capped 8 mm, cap r, z offset
+const polyLen = p => p.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - p[i][0], q[1] - p[i][1], q[2] - p[i][2]), 0);
+function polySlice(p, s0, s1, step) {
+  const out = []; let acc = 0;
+  const push = q => { const l = out[out.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1], q[2] - l[2]) > 1e-6) out.push(q); };
+  for (let i = 0; i + 1 < p.length; i++) {
+    const a = p[i], b = p[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), lo = Math.max(s0, acc), hi = Math.min(s1, acc + d);
+    if (hi >= lo) { const n = Math.max(1, Math.ceil((hi - lo) / step)); for (let k = 0; k <= n; k++) { const t = (lo + (hi - lo) * k / n - acc) / d; push(a.map((v, j) => v + (b[j] - v) * t)); } }
+    acc += d;
+  }
+  return out;
+}
+const polyArcAtY = (p, y) => { let acc = 0; for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if ((a[0] - y) * (b[0] - y) <= 0 && b[0] !== a[0]) return acc + d * (y - a[0]) / (b[0] - a[0]); acc += d; } return 0; };
+const STEPS = ["", "Manual step 2: frame (plate A, Pi carrier, arms, plate B)", "Standoffs 25 mm (plate C joins at step 6, after the RX joint)", "Manual step 3: motors + legs", "Manual step 4: FC/ESC stack, XT60", "Manual step 5: camera, VTX, antenna, buzzer", "Manual step 6: RX + antennas, then plate C", "Manual step 6a: battery, straps", "Manual step 11: props (only after the bench gate)"];
+
+function main() {
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.82;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd3d8de);
+
+// studio environment for the metals: sky gradient + 3 softboxes, baked once
+{
+  const env = new THREE.Scene();
+  const g = new THREE.SphereGeometry(60, 32, 16), col = [];
+  const pos = g.attributes.position, top = new THREE.Color(0xe6eaf0), mid = new THREE.Color(0x9ea6b0), bot = new THREE.Color(0x646a72);
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / 60, c = y > 0 ? mid.clone().lerp(top, y) : mid.clone().lerp(bot, -y);
+    col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  env.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  for (const [x, y, z, w, h, k] of [[-30, 40, 30, 36, 22, 3.2], [40, 25, -20, 20, 30, 1.8], [0, 55, -40, 40, 14, 2.4]]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide }));
+    p.position.set(x, y, z); p.lookAt(0, 0, 0); env.add(p);
+  }
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(env, 0.03).texture;
+}
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa0a8, 0.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+sun.position.set(-320, 700, 520);
+sun.target.position.set(0, 60, CROSS);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.35;
+Object.assign(sun.shadow.camera, { left: -520, right: 520, top: 520, bottom: -520, near: 100, far: 2200 });
+scene.add(sun, sun.target);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 0.35);
+fill.position.set(300, 150, -250);
+scene.add(fill);
+const camera = new THREE.PerspectiveCamera(32, 1, 1, 6000);
+
+// ---------- materials ----------
+const M = (color, rough, metal, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: rough, metalness: metal }, extra || {}));
+function carbonTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const x = c.getContext("2d"), n = 8, s = 256 / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const horiz = (i + j) % 2 === 0, gr = horiz ? x.createLinearGradient(0, 0, 0, s) : x.createLinearGradient(0, 0, s, 0);
+    gr.addColorStop(0, "#15171b"); gr.addColorStop(0.5, "#3b3f47"); gr.addColorStop(1, "#15171b");
+    x.save(); x.translate(i * s, j * s); x.fillStyle = gr; x.fillRect(0, 0, s, s);
+    x.strokeStyle = "#0b0c0e"; x.lineWidth = 1;
+    for (let k = 1; k < 4; k++) { x.beginPath(); if (horiz) { x.moveTo(0, k * s / 4); x.lineTo(s, k * s / 4); } else { x.moveTo(k * s / 4, 0); x.lineTo(k * s / 4, s); } x.stroke(); }
+    x.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 6, 1 / 6); t.anisotropy = 8; t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+const carbon = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: carbonTexture(), roughness: 0.42, metalness: 0.12, clearcoat: 0.8, clearcoatRoughness: 0.22, side: THREE.DoubleSide });
+const carbonGhost = carbon.clone(); carbonGhost.transparent = true; carbonGhost.opacity = 0.18; carbonGhost.depthWrite = false;
+const alu = M(0xaab1b9, 0.36, 0.9), aluDark = M(0x30343b, 0.42, 0.75), blackOx = M(0x2b2e33, 0.4, 0.6), steel = M(0xc9cdd1, 0.26, 0.92), brass = M(0xc8a24a, 0.34, 0.88);
+const gold = M(0xd9b24c, 0.28, 0.92), copper = M(0xc07a4a, 0.4, 0.85), nickel = M(0xb9bec4, 0.3, 0.9);
+const pcbG = M(0x1c5a43, 0.5, 0.1), pcbK = M(0x17181c, 0.5, 0.1), ic = M(0x0e0f12, 0.35, 0.2), ceramic = M(0xb99a62, 0.55, 0.1), solder = M(0xcfd3d8, 0.3, 0.85);
+const nylon = M(0xf1efe6, 0.55, 0), rubber = M(0x1a1a1a, 0.92, 0, { emissive: 0x0b0b0c }), foam = M(0xd9d2c0, 0.95, 0), kapton = M(0xd18a2b, 0.4, 0, { transparent: true, opacity: 0.85 });
+const tpu = M(0xd9891a, 0.6, 0), petg = M(0x7f93a8, 0.45, 0.02), glass = M(0x1b1340, 0.08, 0.2), whiteP = M(0xf2f2f2, 0.4, 0.05), blackP = M(0x1a1a1a, 0.5, 0.05), shrink = M(0x1a1b1d, 0.7, 0);
+const xtY = M(0xe8c020, 0.5, 0), redW = M(0xc0392b, 0.45, 0.02), blackW = M(0x15161a, 0.45, 0.02);
+const hex = M(0x0c0d0f, 0.9, 0);
+
+// ---------- tiny geometry kit ----------
+const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; return m; };
+const P3 = (y, x, z) => new THREE.Vector3(x, z, y);
+const at = (o, y, x, z) => (o.position.set(x, z, y), o);
+const lathe = (pts, mat, seg) => { const m = mk(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg || 48), mat); m.material.side = THREE.DoubleSide; return m; };
+const cylV = (r, h, mat, seg) => mk(new THREE.CylinderGeometry(r, r, h, seg || 40), mat);
+const boxP = (y0, y1, x0, x1, z0, z1, mat) => at(mk(new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0), mat), (y0 + y1) / 2, (x0 + x1) / 2, (z0 + z1) / 2);
+// nylon tie head (Hellermann T18L: 4.8 along x 4.5 across x 3.9 high incl. strap 1.2): c = strap outer-face point [x, y, z], t = strap dir, o = outward
+const th = (g, c, t, o) => {
+  const T = new THREE.Vector3(t[0], t[2], t[1]).normalize(), O = new THREE.Vector3(o[0], o[2], o[1]).normalize(), W = new THREE.Vector3().crossVectors(T, O), H = 2.7;
+  const m = mk(new THREE.BoxGeometry(4.8, H, 4.5), nylon);
+  m.applyMatrix4(new THREE.Matrix4().makeBasis(T, O, W));
+  m.position.set(c[0] + O.x * H / 2, c[2] + O.y * H / 2, c[1] + O.z * H / 2);
+  g.add(m);
+};
+function rrShape(w, d, r) {
+  const s = new THREE.Shape(), x = w / 2, y = d / 2;
+  s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2);
+  s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5);
+  return s;
+}
+// slab: rounded rectangle w (x) by d (y), bottom at local 0, top at h; holes [[x, y, r]] in project coords relative to the centre
+function slab(w, d, r, h, mat, holes) {
+  const s = rrShape(w, d, r);
+  for (const [hx, hy, hr] of holes || []) { const p = new THREE.Path(); p.absarc(hx, hy, hr, 0, Math.PI * 2, true); s.holes.push(p); }
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 8 });
+  g.rotateX(-Math.PI / 2);
+  return mk(g, mat);
+}
+// extruded outline with a small edge bevel; shape in (x, y) project coordinates
+function plateGeo(k, yOff, thick) {
+  const bt = Math.min(0.25, thick / 4);
+  const sh = new THREE.Shape(KR7[k].outline.map(([x, y]) => new THREE.Vector2(x, y + yOff)));
+  for (const h of KR7[k].holes) sh.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y + yOff))));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: thick - 2 * bt, bevelEnabled: true, bevelThickness: bt, bevelSize: bt, bevelOffset: -bt, bevelSegments: 1, curveSegments: 4 });
+  g.rotateX(Math.PI / 2); g.translate(0, -bt, 0);
+  return g;
+}
+const plateMesh = (k, yOff, ztop, thick, mat) => { const m = mk(plateGeo(k, yOff, thick), mat || carbon); m.position.y = ztop; return m; };
+function ribbon(pts, wdir, w, t, mat) {
+  const g = new THREE.Group(), wd = new THREE.Vector3(wdir[1], wdir[2], wdir[0]).normalize();
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = P3(...pts[i]), b = P3(...pts[i + 1]), d = b.clone().sub(a), len = d.length() + t;
+    const x = d.clone().normalize(), n = new THREE.Vector3().crossVectors(x, wd).normalize(), y = new THREE.Vector3().crossVectors(n, x);
+    const m = mk(new THREE.BoxGeometry(len, w, t), mat);
+    m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, n));
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    g.add(m);
+  }
+  return g;
+}
+// socket-head screw pointing up: origin = top face of the head, head below, shaft above
+function threadShaft(r, len, mat) {
+  const p = [[0, 0]];
+  for (let y = 0; y < len - 0.5; y += 0.5) p.push([r - 0.2, y], [r, y + 0.25]);
+  p.push([r, len - 0.3], [r - 0.4, len], [0, len]);
+  const m = lathe(p, mat, 20); m.userData.noCage = true;
+  return m;
+}
+function screw(len, headH, headR, mat, r, pan) {
+  const g = new THREE.Group(); mat = mat || blackOx;
+  if (pan) {
+    g.add(lathe([[0, -headH], [headR * 0.55, -headH], [headR * 0.85, -headH * 0.82], [headR, -headH * 0.45], [headR, -0.2], [headR - 0.2, 0], [0, 0]], mat, 28));
+    for (const rz of [0, Math.PI / 2]) { const c = mk(new THREE.BoxGeometry(headR * 0.9, 0.3, 0.45), hex); c.position.y = -headH - 0.02; c.rotation.y = rz; g.add(c); }
+  } else {
+  g.add(lathe([[0, -headH], [headR - 0.35, -headH], [headR, -headH + 0.35], [headR, -0.3], [headR - 0.25, 0], [0, 0]], mat, 28));
+  const h = mk(new THREE.CylinderGeometry(headR * 0.45, headR * 0.45, 0.4, 6), hex); h.position.y = -0.1; g.add(h);
+  }
+  g.add(threadShaft(r || 1.5, len, mat));
+  return g;
+}
+function buttonScrew(len, headR, headH, mat) {
+  const g = new THREE.Group(); mat = mat || blackOx;
+  g.add(lathe([[0, headH], [headR * 0.55, headH * 0.96], [headR * 0.9, headH * 0.6], [headR, 0.1], [headR, 0], [0, 0]], mat, 28));
+  const h = mk(new THREE.CylinderGeometry(1.1, 1.1, 0.3, 6), hex); h.position.y = headH - 0.02; g.add(h);
+  const s = threadShaft(1.5, len, mat); s.rotation.x = Math.PI; g.add(s);
+  return g;
+}
+const flip = o => { const g = new THREE.Group(); o.rotation.x = Math.PI; g.add(o); return g; };
+function washer(ro, ri, t, mat) { return lathe([[ri, 0], [ro, 0], [ro, t], [ri, t], [ri, 0]], mat || steel, 36); }
+function hexNut(af, h, hole, mat) {
+  const s = new THREE.Shape(), R = af / Math.sqrt(3);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; s[i ? "lineTo" : "moveTo"](R * Math.cos(a), R * Math.sin(a)); }
+  const p = new THREE.Path(); p.absarc(0, 0, hole, 0, Math.PI * 2, true); s.holes.push(p);
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 16 }); g.rotateX(-Math.PI / 2);
+  return mk(g, mat || steel);
+}
+function fcCross(h, mat) {
+  const a = FC_BOX[4], c = 15.25, rN = 2.15, k = rN / Math.SQRT2, s = new THREE.Shape(), pts = [];
+  // corner frame (+,+): slot axis along the diagonal, Ø4.3 round end on the hole; rotated 4 times
+  const xo = c - k + (a - (c + k));
+  const frame = [[a, xo], [c + k, c - k]];
+  for (let n = 0; n <= 16; n++) { const t = -Math.PI / 4 - Math.PI * n / 16; frame.push([c + rN * Math.cos(t), c + rN * Math.sin(t)]); }
+  frame.push([xo, a]);
+  for (let r = 0; r < 4; r++) { const cs = Math.cos(r * Math.PI / 2), sn = Math.sin(r * Math.PI / 2); for (const [x, y] of frame) pts.push([x * cs - y * sn, x * sn + y * cs]); }
+  pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y));
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false });
+  g.rotateX(-Math.PI / 2);
+  return mk(g, mat);
+}
+function standoff(af, h, mat) {
+  const R = af / Math.sqrt(3), s = new THREE.Shape();
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; s[i ? "lineTo" : "moveTo"](R * Math.cos(a), R * Math.sin(a)); }
+  const p = new THREE.Path(); p.absarc(0, 0, 1.3, 0, Math.PI * 2, true); s.holes.push(p);
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 16 }); g.rotateX(-Math.PI / 2);
+  return mk(g, mat || brass);
+}
+const sphere = (r, mat) => mk(new THREE.SphereGeometry(r, 16, 12), mat);
+
+// ---------- assemblies (one group per fastener axis; offset = explode vector at 100 %, project axes [x, y, z]) ----------
+const ASM = {}, cages = [], ITEMS = [], ASSUMED = [];
+const SEC = { frame: "Frame (passport KR_7)", corner: "Motors, props, legs (x4)", stack: "FC + ESC stack, power entry", video: "Camera, VTX, antenna, buzzer", rx: "RX link", power: "Battery + straps" };
+function asm(key, step, own, parent) {
+  const g = new THREE.Group();
+  (parent ? ASM[parent].g : scene).add(g);
+  const a = { key, g, step, own, parent: parent ? ASM[parent] : null };
+  a.abs = () => { const p = a.parent ? a.parent.abs() : [0, 0, 0], f = fOf(key); return [p[0] + a.own[0] * f, p[1] + a.own[1] * f, p[2] + a.own[2] * f]; };
+  ASM[key] = a;
+  return a;
+}
+const add = (key, o, assumed) => {
+  ASM[key].g.add(o);
+  o.traverse(q => { if (q.isMesh) { q.castShadow = q.receiveShadow = true; } });
+  if (assumed) ASSUMED.push(o);
+  return o;
+};
+// register a legend entry: objs highlight on select, anchor = project point (y, x, z) of the number badge
+function part(key, objs, name, detail, anchor, o) {
+  o = o || {};
+  const it = { no: ITEMS.length + 1, key, objs: [].concat(objs), name, detail, anchor, qty: o.qty || 1, assumed: !!o.assumed, sec: o.sec || "frame" };
+  it.objs.forEach(ob => ob.traverse(q => { if (q.isMesh && !q.userData.item) q.userData.item = it; }));
+  ITEMS.push(it);
+  return it;
+}
+
+const R_EX = 40, ARM_DIR = MOTORS.map(([my, mx]) => { const dx = mx, dy = my - CROSS, l = Math.hypot(dx, dy); return [dx / l, dy / l]; });
+MOTORS.forEach((_, i) => {
+  const [ux, uy] = ARM_DIR[i];
+  asm("c" + i, 1, [ux * R_EX, uy * R_EX, 0]);
+  asm("arm" + i, 1, [0, 0, 0], "c" + i);
+  asm("mot" + i, 3, [0, 0, 42], "c" + i);
+  asm("prop" + i, 8, [0, 0, 100], "c" + i);
+  asm("pnut" + i, 8, [0, 0, 142], "c" + i);
+  asm("nyl" + i, 3, [0, 0, -30], "c" + i);
+  asm("adp" + i, 3, [0, 0, -56], "c" + i);
+  asm("wash" + i, 3, [0, 0, -82], "c" + i);
+  asm("msc" + i, 3, [0, 0, -98], "c" + i);
+  asm("lw" + i, 3, [ux * 55, uy * 55, -122], "c" + i);
+  asm("lsc" + i, 3, [ux * 55, uy * 55, -140], "c" + i);
+  asm("leg" + i, 3, [0, 0, -186], "c" + i);
+});
+asm("plateA", 1, [0, 0, -50]); asm("carrier", 1, [0, 0, -67]); asm("clamps", 1, [0, 0, -84]); asm("cwash", 1, [0, 0, -100]); asm("studs", 1, [0, 0, -116]);
+asm("plateB", 1, [0, 0, 24]); asm("scrB", 2, [0, 0, 8]);
+asm("so25", 2, [0, 0, 100]); asm("coils", 4, [0, 0, 0], "so25"); asm("scrC", 6, [0, 0, 245]); asm("plateC", 6, [0, 0, 205]); asm("pads", 6, [0, 0, 232]);
+asm("edamp", 4, [0, 0, 40]); asm("esc", 4, [0, 0, 62]); asm("so8", 4, [0, 0, 100]); asm("fdamp", 4, [0, 0, 128]); asm("fc", 4, [0, 0, 140]); asm("fcnut", 4, [0, 0, 180]);
+asm("xt60", 4, [58, 0, 72]);
+asm("cam", 5, [0, -85, 32]); asm("vtx", 5, [0, 55, 52]); asm("vtxant", 5, [0, 100, 58]); asm("vtxtie", 5, [0, 0, 100]); asm("vtxw1", 5, [0, 0, 130]); 
+asm("bz", 5, [0, 0, 270]); asm("bztie", 5, [0, 0, 270]); asm("bzfoam", 5, [0, 0, 252]);
+asm("rx", 6, [0, 0, 178]); asm("rxfoam", 6, [0, 0, 196]);
+asm("holder", 4, [45, 0, 150]); asm("batt", 7, [0, 0, 335]); asm("straps", 7, [0, 130, 335]); asm("buckles", 7, [0, 130, 360]);
+asm("floor", 1, [0, 0, -186]);
+
+const MY = i => MOTORS[i][0], MX = i => MOTORS[i][1];
+const CORNER_NAME = ["front left", "front right", "rear left", "rear right"];
+// MOTORS order: a = -1 (front) b = -1 (left), a = -1 b = +1, a = +1 b = -1, a = +1 b = +1
+const SPIN = [-1, 1, 1, -1];  // FRAME_TYPE 18 props out: front right and rear left turn CW (+1 = CW from above)
+
+// ---------- 1 frame ----------
+{
+  add("plateA", plateMesh("A", CROSS, -6, 3));
+  part("plateA", ASM.plateA.g.children, "P01 Cross plate A (3 mm)", "45.0 x 45.0 mm X, 9 holes: passport KR_7 page 3", [CROSS + 11, 11, -7.5]);
+  MOTORS.forEach((_, i) => {
+    const arm = plateMesh("D", 0, 0, 6);
+    arm.position.set(0, 0, CROSS);
+    arm.rotation.y = Math.atan2(ARM_DIR[i][0], ARM_DIR[i][1]);
+    add("arm" + i, arm);
+  });
+  part("arm0", MOTORS.map((_, i) => ASM["arm" + i].g.children[0]), "P01 Arm KR-7-П-6-106, 6 mm", `${KR7.D.size_mm[1]} x ${KR7.D.size_mm[0]} mm; motor hole ${ARM_R.toFixed(1)} mm from the centre hole: passport arm D`, [CROSS - 70, -70, -3], { qty: 4 });
+  const pb = plateMesh("B", 0, 3, 3);
+  add("plateB", pb);
+  // 9 pressed M3 nuts in plate B (passport: 9), flange on top [A]
+  const NUTS = [[CROSS, 0], ...[-1, 1].flatMap(a => [-1, 1].map(b => [CROSS + a * 6.4, b * 6.4])), ...[-1, 1].flatMap(a => [-1, 1].map(b => [CROSS + a * 15.25, b * 15.25]))];
+  const nuts = new THREE.Group();
+  for (const [ny, nx] of NUTS) {
+    const n = lathe([[1.5, 0], [2.1, 0], [2.1, 3], [3.05, 3], [3.05, 3.5], [1.5, 3.5], [1.5, 0]], steel, 24);
+    nuts.add(at(n, ny, nx, 0));
+  }
+  add("plateB", nuts, true);
+  part("plateB", [pb], "P01 Plate B (3 mm)", "179.4 x 45.5 mm, passport KR_7 page 3; 9 holes with pressed nuts in the arm clamp", [30, 14, 3]);
+  part("plateB", [nuts], "P01 Pressed M3 nut (9, in plate B)", "passport: 9 pressed nuts; M3, flange dia 6.1 [A on top]", [CROSS + 15.25, -15.25, 3.5], { assumed: true, qty: 9 });
+  // M3x12 arm clamp screws (5) and M3x35 stack studs (4) from below
+  const cl = new THREE.Group();
+  for (const [dy, dx] of [[0, 0], [6.4, 6.4], [6.4, -6.4], [-6.4, 6.4], [-6.4, -6.4]]) cl.add(at(screw(12, 3, 2.75, blackOx), CROSS + dy, dx, -9));
+  add("clamps", cl, true);
+  part("clamps", [cl], "P01 M3x12 arm clamp screw (socket head)", "passport: 5 x M3x12, 2 mm hex; head dia 5.5 x 3 [A]", [CROSS, 0, -12], { assumed: true, qty: 5 });
+  const st = new THREE.Group();
+  for (const sx of [-15.25, 15.25]) for (const sy of [-15.25, 15.25]) st.add(at(screw(35, 2.4, 3.0, blackOx, 1.5, true), CROSS + sy, sx, SEAT_Z));
+  add("studs", st, true);
+  part("studs", [st], "P30 Stack stud M3x35 full thread, from below through the carrier, tip 21.5 mm above plate B", "DIN 7985 pan head dia 6 x 2.4, Phillips; head seat z -10.5 on the washer P20, tip z 24.5 at x +-15.25, y +-15.25 from the crossing; length tools/docs/14A section 9", [CROSS + 15.25, 15.25, -12.9], { assumed: true, qty: 4 });
+
+  // Pi carrier (one PETG print, fitted at step 2): plate with 4 stack holes + counterbores, fan hole, side ribs, 3 round pads dia 9 and 1 rectangle pad under the Pi holes, 4 camera pads dia 6
+  const petg = M(0x8a6fb5, 0.55, 0.05);
+  const sh2 = pts => { const q = new THREE.Shape(); pts.forEach(([x, y], i) => q[i ? "lineTo" : "moveTo"](x, -y)); return q; };
+  const circ = (q, x, y, r) => { const h = new THREE.Path(); h.absarc(x, -y, r, 0, Math.PI * 2, true); q.holes.push(h); };
+  const rect = (q, x0, x1, y0, y1) => { const h = new THREE.Path(); [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(([x, y], i) => h[i ? "lineTo" : "moveTo"](x, -y)); q.holes.push(h); };
+  const ext = (q, d, z0) => { const g = new THREE.ExtrudeGeometry(q, { depth: d, bevelEnabled: false, curveSegments: 28 }); g.rotateX(-Math.PI / 2); const m = mk(g, petg); m.position.y = z0; return m; };
+  const outline = [[-CAR_HW, CAR_Y[0]], [CAR_HW, CAR_Y[0]], [CAR_HW, CAR_Y[1]], [CORNER_CUT[2], CAR_Y[1]], [CORNER_CUT[2], CORNER_CUT[0]], [NOTCH[3], CORNER_CUT[0]], [NOTCH[3], NOTCH[0]], [NOTCH[2], NOTCH[0]]];
+  const lowQ = sh2(outline), upQ = sh2(outline);
+  for (const q of [lowQ, upQ]) {
+    circ(q, 0, FAN_Y, FAN_D / 2);
+    rect(q, MTF_SLOT[0], MTF_SLOT[1], MTF_SLOT[2], MTF_SLOT[3]);
+    for (const [tx, ty] of MTF_TIES) rect(q, tx - 0.8, tx + 0.8, ty - 1.6, ty + 1.6);
+    for (const tx of REAR_TIES) rect(q, tx - 1.6, tx + 1.6, 15.8 - 0.8, 15.8 + 0.8);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) circ(q, sx * 15.25, CROSS + sy * 15.25, q === lowQ ? CBORE_D / 2 : STACK_D / 2);
+    for (const [hx, hy] of PI_HOLES) circ(q, hx, hy, 1.45);
+    for (const [hx, hy] of OV_HOLES) circ(q, OV_X[0] + hx, OV_Y[0] + hy, 1.2);
+  }
+  const car = new THREE.Group();
+  car.add(ext(lowQ, CBORE_H, CAR_Z[0]), ext(upQ, CAR_Z[1] - CAR_Z[0] - CBORE_H, CAR_Z[0] + CBORE_H));
+  car.add(boxP(CAR_Y[0], NOTCH[0] - 0.5, -RIB_X - RIB_T / 2, -RIB_X + RIB_T / 2, CAR_Z[0] - RIB_H, CAR_Z[0], petg));
+  car.add(boxP(CAR_Y[0], CAR_Y[1], RIB_X - RIB_T / 2, RIB_X + RIB_T / 2, CAR_Z[0] - RIB_H, CAR_Z[0], petg));
+  const filPts = [[NOTCH[3], NOTCH[1]], [NOTCH[3] - 1.5, NOTCH[1]]]; for (let k = 1; k <= 8; k++) { const a = -Math.PI / 2 - k / 8 * Math.PI / 2; filPts.push([NOTCH[3] - 1.5 - 1.5 * Math.cos(a), NOTCH[1] - 1.5 - 1.5 * Math.sin(a)]); }
+  car.add(ext(sh2(filPts), CAR_Z[1] - CAR_Z[0], CAR_Z[0]));
+  const padL = (x, y, z0, h, R, rh) => { const pts = [[rh, z0], [R, z0], [R, z0 + h - 1.5]]; for (let k = 1; k <= 6; k++) { const a = Math.PI - k / 6 * Math.PI / 2; pts.push([R + 1.5 + 1.5 * Math.cos(a), z0 + h - 1.5 + 1.5 * Math.sin(a)]); } pts.push([rh, z0 + h]); pts.push([rh, z0]); return at(lathe(pts.map(([r, z]) => [r, z - z0]), petg, 36), y, x, z0); };
+  const PADQ = sh2([[-28.0, 137.6], [-12.0, 137.6], [-12.0, 149.6], [-28.0, 149.6]]); circ(PADQ, -24.5, 141.1, 1.45);
+  car.add(ext(PADQ, 2.0, CAR_Z[0] - 2.0));
+  for (const [hx, hy] of PI_HOLES) if (!(hx < 0 && hy > 100)) car.add(padL(hx, hy, CAR_Z[0] - 2.0, 2.0, 4.5, 1.45));
+  const zPad = CAR_Z[0] - 3.0;
+  for (const [hx, hy] of OV_HOLES) car.add(padL(OV_X[0] + hx, OV_Y[0] + hy, zPad, 3.0, 3.0, 1.2));
+  add("carrier", car);
+  part("carrier", [car], "Pi carrier PETG, one print: plate 2 mm under plate A, 2 ribs (carrier rib -1 y12: x -31.5, y 11.6-123.8; carrier rib +1 y12: x +31.5, y 11.6-149.6), 3 round pads dia 9 and 1 rectangle pad under the Pi holes (2 mm), 4 round pads dia 6 x 3 under the camera, rear shelf (39.1 g with 4 washers)", "65 x 138 mm, z -11 to -9, x +-32.5, y 11.6-149.6; 4 stack holes dia 3.4 with counterbore dia 7.4 x 1.0, fan hole dia 30 at y 104 (the 5 arm screw heads sit in it); ribs x +-31.5, 17 mm deep; camera pads dia 6 x 3 with hole dia 2.4; tools/prints/stage3/make_parts.py", [CROSS, 0, -10], { qty: 1 });
+  const cw = new THREE.Group();
+  for (const sx of [-15.25, 15.25]) for (const sy of [-15.25, 15.25]) cw.add(at(washer(3.5, 1.6, WASHER_T, steel), CROSS + sy, sx, SEAT_Z));
+  add("cwash", cw);
+  part("cwash", [cw], "P20 Washer M3 D7 x 0.5 in each carrier counterbore (4 pieces)", "under each stack screw head, in the counterbore dia 7.4 x 1.0, z -10.5 to -10; 0.1 g each", [CROSS + 15.25, 15.25, SEAT_Z], { qty: 4 });
+}
+
+// ---------- 2 top plate, standoffs ----------
+{
+  const pc = plateMesh("C", 0, 30, 2);
+  add("plateC", pc);
+  part("plateC", [pc], "P01 Plate C (top, 2 mm)", "179.9 x 45.5 mm, passport KR_7 page 3; strap slots 4.8 x 24 at x +-2.0 to 6.8", [150, 18, 30]);
+  const so = new THREE.Group(), sb = new THREE.Group(), sc = new THREE.Group();
+  for (const [y, x] of STANDOFFS) for (const s of [-1, 1]) {
+    so.add(at(standoff(6, 25, brass), y, s * x, 3));
+    sc.add(at(buttonScrew(8, 2.75, 1.6, blackOx), y, s * x, 30));
+    sb.add(at(flip(buttonScrew(8, 2.75, 1.6, blackOx)), y, s * x, 0));
+  }
+  add("so25", so); add("scrC", sc, true); add("scrB", sb, true);
+  part("so25", [so], "P01 Standoff TFF M3x25, brass hex AF 6", "passport p2 legend D6 + owner photo 5445: 8 x M3x25 female-female hex, 6 mm across flats (flat faces to y), corner radius 3.46; 4 y positions x 2 sides", [63.1, 19.2, 15.5], { qty: 8 });
+  part("scrC", [sc], "P01 M3x8 button screw in plate C", "passport: 16 x M3x8, 2 mm hex (8 on top of plate C, 8 under plate B); head dia 5.5 x 1.6 [A]", [143.8, 16.5, 31.6], { assumed: true, qty: 16 });
+  const pads = new THREE.Group();
+  for (const xx of [12.2, -12.2]) pads.add(boxP(77, 129, xx - 4, xx + 4, PLATE_C_TOP, PLATE_C_TOP + RUB_T, M(0x2f6f9f, 0.8, 0)));
+  const patches = new THREE.Group();
+  for (const xx of [6.2, -6.2]) patches.add(boxP(39, 59, xx - 4, xx + 4, PLATE_C_TOP, PLATE_C_TOP + RUB_T, M(0x2f6f9f, 0.8, 0)));
+  add("pads", pads); add("pads", patches);
+  part("pads", [pads], "P54 silicone strip pad y77-129, 52 x 8 x 2 mm, 2 cut from the sheet, under the pack and the waist strap", "x +-8.2 to +-16.2, y 77-129, z 30 to 32, 3M adhesive back straight on plate C, no tape layer [A]", [103, 12.2, 31], { assumed: true, qty: 2 });
+  part("pads", [patches], "P54 silicone patch y39-59, 20 x 8 x 2 mm, 2 cut from the sheet, under the pack and the front strap", "x +-2.2 to +-10.2, y 39-59, z 30 to 32, 3M adhesive back straight on plate C [A]", [49, 6.2, 31], { assumed: true, qty: 2 });
+  // stage 1 bench: free ends of the MTF cable and the Pi UART lead coiled on a left standoff, 1 tie each (tools/docs/14A step 4.7a)
+  const cab = M(0x2c3036, 0.6, 0), tieM = M(0xe8e8e0, 0.7, 0);
+  const coilsG = new THREE.Group(), ties = new THREE.Group();
+  for (const [cy, cx, cz, turns] of [[143.8, -16.5, COIL_Z, 3], [63.1, -19.2, UART_COIL_Z, 6]]) {
+    const pts = []; for (let k = 0; k <= 32 * turns; k++) { const t = k / (32 * turns), a = t * turns * Math.PI * 2; pts.push(new THREE.Vector3(cx + (COIL_R - 0.8) * Math.cos(a), cz[0] + 0.8 + t * (cz[1] - cz[0] - 1.6), cy + (COIL_R - 0.8) * Math.sin(a))); }
+    coilsG.add(mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.8, 8, false), cab));
+    const tie = mk(new THREE.TorusGeometry(COIL_R + 0.6, 0.6, 8, 28), tieM); tie.rotation.x = Math.PI / 2; tie.position.set(cx, (cz[0] + cz[1]) / 2, cy); ties.add(tie); th(ties, [cx - (COIL_R + 1.2), cy, (cz[0] + cz[1]) / 2], [0, 1, 0], [-1, 0, 0]);
+  }
+  add("coils", coilsG); add("coils", ties);
+  part("coils", [coilsG], "Lead coil (2 pieces): free end of the MTF cable (rear left standoff y 143.8) and of the Pi UART lead (front left standoff y 63.1), coiled", "coil radius 4.5; MTF coil 3 turns z 11.5 to 19.9, UART lead 230 mm cut, 6 turns z 3.5 to 19.0; the other ends are soldered to the FC pads at the stage 1 bench: MTF R1 T1 5V G on the rear edge, UART R7 T7 G on the right edge; tools/docs/14A step 4.7a", [143.8, -16.5, 14.5], { sec: "stack", qty: 2 });
+  const t3g = new THREE.Group();
+  for (const [y0, y1, x0, x1] of [[58.44, 67.76, -28.5, -27.3], [58.44, 67.76, -16.2, -15.0], [66.56, 67.76, -28.5, -15.0], [58.44, 59.64, -28.5, -15.0]]) t3g.add(boxP(y0, y1, x0, x1, 9.8, 12.3, tieM));
+  add("coils", t3g);
+  part("coils", [t3g], "MTF tie T3 outer inner front rear: flat ring round the left standoff y63 and the MTF cable", "ring 1.2 wide, x -28.5 to -15.0, y 58.44 to 67.76, z 9.8 to 12.3; holds the MTF cable at the standoff", [63.1, -22, 11], { sec: "stack" });
+  part("coils", [ties], "Tie 2.5x200 round each lead coil (2 pieces)", "1 tie round the coil and the standoff, z 11.5 to 17.5 (MTF) and z 3.5 to 19.0 (UART)", [63.1, -19.2, 14.5], { sec: "stack", qty: 2 });
+}
+
+// ---------- 3 corners: motor, adapter, screws, leg, prop ----------
+const SCREWS = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [a * 9.5 / Math.SQRT2, b * 9.5 / Math.SQRT2]);
+function discShape(r, holes) {
+  const s = new THREE.Shape(); s.absarc(0, 0, r, 0, Math.PI * 2, false);
+  for (const [x, y, hr] of holes || []) { const p = new THREE.Path(); p.absarc(x, y, hr, 0, Math.PI * 2, true); s.holes.push(p); }
+  return s;
+}
+function holePlate(r, holes, y0, y1, mat) {
+  const sh = new THREE.Shape(); sh.absarc(0, 0, r, 0, Math.PI * 2, false);
+  for (const [x, z, hr, sides] of holes) {
+    const p = new THREE.Path();
+    if (sides) for (let i = 0; i <= sides; i++) { const a = i / sides * Math.PI * 2 + Math.PI / 6; p[i ? "lineTo" : "moveTo"](x + hr * Math.cos(a), z + hr * Math.sin(a)); }
+    else p.absarc(x, z, hr, 0, Math.PI * 2, true);
+    sh.holes.push(p);
+  }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: y0 - y1, bevelEnabled: false, curveSegments: 48 });
+  g.rotateX(Math.PI / 2); g.translate(0, y0, 0);
+  return mk(g, mat);
+}
+function motorMesh() {
+  const g = new THREE.Group();
+  const fl = new THREE.ExtrudeGeometry(discShape(14, SCREWS.map(([x, z]) => [x, z, 1.6])), { depth: 3.5, bevelEnabled: false, curveSegments: 40 });
+  fl.rotateX(-Math.PI / 2); g.add(mk(fl, aluDark));
+  g.add(lathe([[0, 3.5], [7.5, 3.5], [7.5, 6.6], [0, 6.6]], alu, 32));
+  g.add(lathe([[16.7, 6.6], [16.95, 6.9], [16.95, 19.2], [15.5, 19.7], [0, 19.7], [0, 19.7]], blackOx, 64));
+  g.add(lathe([[15.9, 6.6], [16.7, 6.6], [16.95, 6.9], [16.95, 8.2], [15.9, 8.2], [15.9, 6.6]], aluDark, 64));
+  for (const [r0, r1, c] of [[9.2, 9.7, steel], [12.6, 13.0, steel], [5.8, 6.2, steel]]) g.add(lathe([[r0, 19.72], [r1, 19.72], [r1, 19.74], [r0, 19.74], [r0, 19.72]], c, 48));
+  g.add(lathe([[0, 19.7], [5.6, 19.7], [5.6, 20.1], [0, 20.1]], steel, 32));
+  const sh = cylV(2.5, 14, steel, 24); sh.position.y = 19.7 + 7; g.add(sh);
+  const cl = lathe([[2.5, 0], [2.9, 0], [2.9, 0.7], [2.5, 0.7], [2.5, 0]], steel, 24); cl.position.y = 20.2; g.add(cl);
+  return g;
+}
+function blade(r0, r1, spin) {
+  const NS = 18, NP = 24, pos = [], idx = [];
+  const chordT = [[11, 10], [20, 14], [35, 17.5], [50, 17.5], [65, 15], [80, 10], [88.9, 3.2]];
+  const lerpT = (t, r) => { for (let i = 0; i < t.length - 1; i++) if (r <= t[i + 1][0]) { const f = (r - t[i][0]) / (t[i + 1][0] - t[i][0]); return t[i][1] + f * (t[i + 1][1] - t[i][1]); } return t[t.length - 1][1]; };
+  const air = [];
+  for (let k = 0; k <= NP / 2; k++) { const x = 0.5 * (1 - Math.cos(Math.PI * k / (NP / 2))); air.push(x); }
+  const sect = (x, upper, th, m, p) => {
+    const yt = 5 * th * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+    const yc = x < p ? m / (p * p) * (2 * p * x - x * x) : m / ((1 - p) ** 2) * ((1 - 2 * p) + 2 * p * x - x * x);
+    return [x, yc + (upper ? yt : -yt)];
+  };
+  for (let s = 0; s <= NS; s++) {
+    const r = r0 + (r1 - r0) * s / NS, c = lerpT(chordT, r), th = 0.13 - 0.07 * (r - r0) / (r1 - r0);
+    const beta = Math.min(0.7, Math.atan(101.6 / (2 * Math.PI * r)));  // 4 inch pitch
+    const ring = [...air.map(x => sect(x, true, th, 0.04, 0.4)), ...air.slice().reverse().slice(1, -1).map(x => sect(x, false, th, 0.04, 0.4))];
+    for (const [x, y] of ring) {
+      const tang = 0.3 * c - x * c * Math.cos(beta) - y * c * Math.sin(beta), ax = -x * c * Math.sin(beta) + y * c * Math.cos(beta);
+      pos.push(r, ax, spin * tang);
+    }
+  }
+  const W = ring0();
+  function ring0() { return (air.length - 1) * 2; }
+  for (let s = 0; s < NS; s++) for (let k = 0; k < W; k++) {
+    const a = s * W + k, b = s * W + (k + 1) % W, c2 = (s + 1) * W + k, d = (s + 1) * W + (k + 1) % W;
+    idx.push(a, c2, b, b, c2, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  return geo;
+}
+const propMat = M(0x23262b, 0.72, 0, { side: THREE.DoubleSide });
+function propMesh(spin) {
+  const g = new THREE.Group();
+  const bg = blade(6.75, PROP_R, spin);
+  for (let k = 0; k < 3; k++) { const b = mk(bg, propMat); b.rotation.y = k * 2 * Math.PI / 3; b.position.y = 23.4; g.add(b); }
+  const hub = lathe([[2.5, 20], [6.1, 20], [6.75, 20.65], [6.75, 26.15], [6.1, 26.8], [2.5, 26.8], [2.5, 20]], propMat, 48);
+  g.add(hub);
+  return g;
+}
+MOTORS.forEach(([my, mx], i) => {
+  // motor
+  const m = motorMesh(); at(m, my, mx, 0); add("mot" + i, m);
+  // prop + nut
+  const p = propMesh(SPIN[i]); at(p, my, mx, 0); add("prop" + i, p, true);
+  const nut = new THREE.Group();
+  nut.add(hexNut(8, 3.8, 1.5, alu));
+  nut.add(lathe([[0, 3.8], [3.4, 3.8], [3.5, 4.4], [3.0, 5.0], [0, 5.0]], nylon, 28));
+  at(nut, my, mx, 28); add("pnut" + i, nut);
+  // leg kit (motor_leg_parts_3d.html): adapter, nyloc nut, washers, screws, TPU leg, leg washer, leg screw
+  const kit = (key, o, assumed) => { const w = new THREE.Group(); w.add(o); at(w, my, mx, 0); return add(key, w, assumed); };
+  const h3 = SCREWS.map(([x, z]) => [x, z, 1.7]);
+  const ad = new THREE.Group();
+  ad.add(holePlate(17, [...h3, [0, 0, 1.7]], -6, -9.4, petg), holePlate(17, [...SCREWS.map(([x, z]) => [x, z, 5.5]), [0, 0, 1.7]], -9.4, -10.9, petg), holePlate(17, [...SCREWS.map(([x, z]) => [x, z, 5.5]), [0, 0, 5.7 / Math.sqrt(3), 6]], -10.9, -15.2, petg));
+  kit("adp" + i, ad, true);
+  const ny = new THREE.Group();
+  const nn = hexNut(5.5, 2.8, 1.5, steel); nn.position.y = -14.9; ny.add(nn);
+  ny.add(lathe([[1.6, -12.1], [2.6, -12.1], [2.6, -10.9], [1.6, -10.9], [1.6, -12.1]], nylon, 28));
+  kit("nyl" + i, ny);
+  const ws = new THREE.Group(), ss = new THREE.Group();
+  for (const [x, z] of SCREWS) { const w = washer(4.5, 1.6, 0.8, steel); w.position.set(x, -10.2, z); ws.add(w); const s = screw(12, 3, 2.75, blackOx); s.position.set(x, -10.2, z); ss.add(s); }
+  kit("wash" + i, ws); kit("msc" + i, ss, true);
+  const lg = lathe(LEG_PROFILE, tpu, 96); kit("leg" + i, lg, true);
+  const lw = washer(3.5, 1.6, 0.5, steel); lw.position.y = -19.7; kit("lw" + i, lw);
+  const ls = screw(16, 3, 2.75, blackOx); ls.position.y = -19.7; kit("lsc" + i, ls, true);
+});
+{
+  const all = k => MOTORS.map((_, i) => ASM[k + i].g.children[0]);
+  part("mot0", all("mot"), "P03 Motor Emax ECO II 2807 1300KV (47.6 g)", "body dia 33.9 x 19.7 mm, shaft M5 x 14 (Emax drawing, +-0.3); flange dia 28 [A]", [MY(0), MX(0) - 17, 12], { qty: 4, sec: "corner" });
+  part("prop0", all("prop"), "P04 Prop HQProp 7x4x3 [hub, blade shape A]", "7 in = dia 177.8, pitch 4 in (blade twist computed from it); 3 blades; hub dia 13.5 x 6.8 (HQProp page), chord and thickness [A]", [MY(0) - 55, MX(0) - 30, 25], { assumed: true, qty: 4, sec: "corner" });
+  part("pnut0", all("pnut"), "P04 Prop nut M5 nylock, aluminium", "one per motor (Emax retailer text, tools/docs/14A); M5, 8 mm AF [A]", [MY(0), MX(0), 34], { qty: 4, sec: "corner", assumed: true });
+  part("adp0", all("adp"), "P16 Leg adapter PETG 34 x 9.2 [A]", "dia 34 x 9.2: hex pocket for the nut on the leg face, 4 counterbores dia 11 (pages/motor_leg_parts_3d.html)", [MY(0) + 14, MX(0), -11], { assumed: true, qty: 4, sec: "corner" });
+  part("nyl0", all("nyl"), "P21 M3 nyloc nut DIN 985 in the adapter leg-side pocket", "steel 2.8 + nylon ring 1.2, nut 5.5 AF x 4.0; pocket 5.7 AF x 4.3 on the leg face, the leg flange holds it in", [MY(0), MX(0) + 3, -13.5], { qty: 4, sec: "corner" });
+  part("wash0", all("wash"), "P19 Wide washer M3 DIN 9021", "dia 9 x 0.8 under each motor screw head", [MY(0) + 6.7, MX(0) + 6.7, -11.7], { qty: 16, sec: "corner" });
+  part("msc0", all("msc"), "P18 Motor screw M3x12 on wide washer (P19)", "DIN 912, 4 per motor, through adapter and arm into the motor base, 1.8 mm into the motor; head dia 5.5 x 3 [A]", [MY(0) - 6.7, MX(0) + 6.7, -11.7], { assumed: true, qty: 16, sec: "corner" });
+  part("leg0", all("leg"), "P16 TPU leg under the motor [A]", "v2-lite: top dia 20, post dia 16 to 13, foot dia 21, 60 mm below the arm; 1 screw (pages/motor_leg_3d.html)", [MY(0), MX(0), -62], { assumed: true, qty: 4, sec: "corner" });
+  part("lw0", all("lw"), "P20 Washer M3 DIN 125, dia 7 x 0.5 under the leg screw", "steel", [MY(0), MX(0), -19.5], { qty: 4, sec: "corner" });
+  part("lsc0", all("lsc"), "P18 Leg screw M3x16 into the nyloc nut", "DIN 912, 2.5 mm key through the bore dia 8: the only screw to swap a leg", [MY(0), MX(0), -21], { assumed: true, qty: 4, sec: "corner" });
+}
+// ground plate under the legs (moves with them)
+{
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.ShadowMaterial({ opacity: 0.22 }));
+  fl.rotation.x = -Math.PI / 2; fl.position.set(0, LEG_Z - 0.2, CROSS); fl.receiveShadow = true;
+  const grid = new THREE.GridHelper(1000, 50, 0x9aa3ad, 0xb6bec7); grid.position.set(0, LEG_Z - 0.3, CROSS);
+  ASM.floor.g.add(fl, grid);
+  ASM.floor.shadow = fl;
+}
+
+// ---------- 4 FC + ESC stack, power entry ----------
+const tubeS = (pts, r, mat, seg) => {
+  const c = new THREE.CatmullRomCurve3(pts.map(p => P3(...p)), false, "centripetal");
+  return mk(new THREE.TubeGeometry(c, seg || Math.max(8, pts.length * 6), r, 8, false), mat);
+};
+const SC4 = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => [CROSS + a * 15.25, b * 15.25]);
+const xtProfile = (h, mat, y0, y1, x0, x1, ch) => {
+  // XT60 outline: 15.5 x 9.2 rectangle, 2 chamfers on the keyed long side; extruded along z
+  const s = new THREE.Shape(), w = (y1 - y0) / 2, xc = (x0 + x1) / 2, d = (x1 - x0) / 2, yc = (y0 + y1) / 2;
+  const pts = [[-w, -d], [w, -d], [w, d - ch], [w - ch, d], [-w + ch, d], [-w, d - ch]];
+  pts.forEach(([a, b], i) => s[i ? "lineTo" : "moveTo"](a, -b));
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false });
+  g.rotateX(-Math.PI / 2);
+  const m = mk(g, mat); m.position.set(xc, 0, yc);
+  return m;
+};
+{
+  // ESC TBS Lucid 8S 60A: sits in the groove of 4 rubber dampers, PCB 1.6, parts to z 9, pad tab to the front
+  const ESC_LIFT = STACK.ESC_LIFT;  // = ESC_Z[0] - 4.0 in frame_layout.py
+  const g = new THREE.Group(), ge = new THREE.Group(); ge.position.y = ESC_LIFT; g.add(ge);
+  ge.add(at(slab(40.6, 43.7, 4, 1.6, pcbK, SC4.map(([y, x]) => [x, -(y - CROSS), 1.6])), CROSS, 0, 4.0));
+  ge.add(boxP(ESC_TAB_Y[0], ESC_TAB_Y[1], -ESC_TAB_W / 2, ESC_TAB_W / 2, 4.0, 5.6, pcbK));
+  ESC_PAD_X.forEach((px, i) => {
+    ge.add(boxP(ESC_PAD_Y - 2.5, ESC_PAD_Y + 2.5, px - 4, px + 4, 5.6, 5.8, gold));
+    ge.add(at(sphere(1.1, solder), ESC_PAD_Y, px, 5.8));
+  });
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
+    ge.add(boxP(CROSS - 17 + k * 11 - 2.5, CROSS - 17 + k * 11 + 2.5, s * 12 - 2.2, s * 12 + 2.2, 5.6, 6.9, ic));
+    ge.add(boxP(CROSS - 17 + k * 11 - 1.3, CROSS - 17 + k * 11 + 1.3, s * 7.6 - 1.0, s * 7.6 + 1.0, 5.6, 6.8, ceramic));
+    ge.add(boxP(CROSS - 17 + k * 11 - 1.3, CROSS - 17 + k * 11 + 1.3, s * 16.6 - 1.0, s * 16.6 + 1.0, 5.6, 6.8, ceramic));
+  }
+  ge.add(boxP(CROSS - 4, CROSS + 4, -4, 4, 5.6, 6.4, ic));
+  ge.add(boxP(CROSS - 10, CROSS - 5, -6, 6, 5.6, 7.4, M(0x2a2c31, 0.5, 0.3)));
+  ge.add(boxP(CROSS + 18.5, CROSS + 21.5, -7, 7, 5.6, 8.0, nylon));
+  for (const xs of [-1, 1]) for (let k = 0; k < 6; k++) {
+    const py = CROSS + (k - 2.5) * 5.5;
+    ge.add(boxP(py - 2, py + 2, xs * 17.8 - 1.65, xs * 17.8 + 1.65, 5.6, 5.75, gold));
+    ge.add(at(lathe([[0, 0], [0.7, 0], [0.7, 0.16], [0, 0.16]], pcbK, 16), py, xs * 17.8, 5.7));
+  }
+  // capacitor 1000 uF 35 V 10x20 upright beside the pad tab, legs to the pads
+  const cap = new THREE.Group();
+  cap.add(lathe([[0, 0], [CAP_D / 2, 0], [CAP_D / 2, CAP_H - 0.8], [CAP_D / 2 - 0.5, CAP_H], [0, CAP_H]], M(0x0f3d2e, 0.4, 0.1), 32));
+  cap.add(lathe([[0, CAP_H - 0.02], [CAP_D / 2 - 0.5, CAP_H - 0.02], [CAP_D / 2 - 0.5, CAP_H + 0.06], [0, CAP_H + 0.06]], alu, 32));
+  cap.add(boxP(-4.2, 4.2, -0.3, 0.3, CAP_H + 0.06, CAP_H + 0.1, aluDark), boxP(-0.3, 0.3, -4.2, 4.2, CAP_H + 0.06, CAP_H + 0.1, aluDark));
+  cap.add(boxP(-2.2, 2.2, -CAP_D / 2 - 0.02, -CAP_D / 2 + 0.3, 2, CAP_H - 3, M(0xd9b43a, 0.5, 0)));
+  at(cap, CAP_YC, 0, CAP_Z0); g.add(cap);
+  ESC_PAD_X.forEach((px, i) => g.add(tubeS([[CAP_YC, (i ? 1 : -1) * 2.5, CAP_Z0 + 0.1], [CAP_YC + 4, (i ? 1 : -1) * 3.2, CAP_Z0 - 0.4], [ESC_PAD_Y - 3, px, 5.9 + ESC_LIFT], [ESC_PAD_Y, px, 5.9 + ESC_LIFT]], 0.4, nickel)));
+  const hmat = new THREE.MeshStandardMaterial({ color: 0xff9a1f, transparent: true, opacity: 0.45, depthWrite: false });
+  const harn = new THREE.Group();  // ESC rear plug, FC front plug, 8-wire cable in a right-side loop outside the stack (x 20.5), tie T-H1, bodies "ESC-FC harness", "FC harness plug", "ESC-FC cable" [A]
+  harn.add(boxP(120.05, 124.75, -5, 5, 9.5, 12.9, hmat), boxP(115.7, 120.3, -5, 5, 14.16, 17.76, hmat), tubeS([[124.75, 0, 11.2], [128, 0, 11.2], [128.85, 0, 11.27], [129.67, 0, 11.49], [130.44, 0, 11.84], [131.14, 0, 12.31], [131.75, 0, 12.9], [132.26, 0, 13.58], [132.76, 0, 14.26], [133.38, 0, 14.85], [134.08, 0, 15.32], [134.85, 0, 15.67], [135.67, 0, 15.89], [136.52, 0, 15.96], [158, 0, 15.96], [159.29, 0.17, 15.96], [160.5, 0.67, 15.96], [161.54, 1.46, 15.96], [162.33, 2.5, 15.96], [162.83, 3.71, 15.96], [163, 5, 15.96], [162.83, 6.29, 15.96], [162.33, 7.5, 15.96], [161.54, 8.54, 15.96], [160.5, 9.33, 15.96], [159.29, 9.83, 15.96], [158, 10, 15.96], [135, 10, 15.96], [133.71, 9.83, 15.96], [132.5, 9.33, 15.96], [131.46, 8.54, 15.96], [130.67, 7.5, 15.96], [130.17, 6.29, 15.96], [130, 5, 15.96], [129.83, 3.71, 15.96], [129.33, 2.5, 15.96], [128.54, 1.46, 15.96], [127.5, 0.67, 15.96], [126.29, 0.17, 15.96], [125, 0, 15.96], [120.3, 0, 15.96]], 1.6, M(0x444444, 0.7, 0), 80), boxP(125.25, 127.75, -2.8, 2.8, 8.4, 9.6, nylon), boxP(125.25, 127.75, -2.8, 2.8, 17.56, 18.76, nylon), boxP(125.25, 127.75, -2.8, -1.6, 9.6, 17.56, nylon), boxP(125.25, 127.75, 1.6, 2.8, 9.6, 17.56, nylon));
+  g.add(harn);
+  add("esc", g, true);
+  part("esc", [g], "P02 ESC TBS Lucid 8S 60A, 43.7 x 40.6 + pad tab [thickness assumed]", "listing 50 x 42; TBS manual p.97 drawing: board 43.7 x 40.6 with R4 corners + tab 18.7 x 6.0 (photo 194819 scaled by the 30.5 mm holes), 2 power pads 8 x 5 at x +-5.15, 12 motor pads (6 per side edge, ~4 x 3.3, pitch 5.5 [A]), z 5.56 to 9.5 (board in the groove of the 4 ESC dampers) [A]; chips and caps = illustration", [CROSS + 10, 14, 8], { assumed: true, sec: "stack" });
+  part("esc", [cap], "P34 Capacitor 1000 uF 35 V 10x20, upright [position A]", "TBS manual p.97: at least 1000 uF for 25-29 mm motors, legs 10 mm max; legs to the pads 9.8 mm", [CAP_YC, 0, 24], { assumed: true, sec: "stack" });
+  part("esc", [harn], "ESC-FC 8-pin harness (orange outline, size assumed): ESC plug 10 x 5.6 x 3.4 at y 120.05-124.75, FC plug 10 x 4.6 x 3.6 at y 115.7-120.3 (FC edge facing the ESC plug)", "bodies() ESC-FC harness, FC harness plug, ESC-FC cable r 1.6: ESC plug (photo 194926), FC plug (photos 195636, 195729), owned TBS cable 102 mm, loop x 0-10, y 120.3-163, z 11.2-15.96, tie T-H1 round the right rear spacer", [141.7, 5.0, 13], { assumed: true, sec: "stack" });
+
+  // 4 ESC dampers (OD 6.0 x 6.6, flanges 2.5, groove 1.6) + 4 FC dampers (OD 5.8 x 8.0, groove 1.6, slit 0.5), 4 nylon spacers (OD 7 x 3), 4 steel nuts
+  const DP = [[1.5, 0], [2.9, 0], [2.9, 5.1], [2.0, 5.1], [2.0, 6.7], [2.9, 6.7], [2.9, 7.7], [2.6, 8], [1.5, 8], [1.5, 0]], DPE = [[1.5, 0], [3.0, 0], [3.0, 2.5], [2.0, 2.5], [2.0, 4.1], [3.0, 4.1], [3.0, 6.3], [2.7, 6.6], [1.5, 6.6], [1.5, 0]];  // flymod photo: h 8, OD 5.8, top flange 1.3, groove core r 2.0, top edge chamfer 0.3
+  const damperSlit = (m, sx, sy, H = STACK.DAMP_H, T = STACK.DAMP_TOP_F) => { const f = H - T - STACK.GROOVE, R = STACK.DAMP_OD / 2, a = Math.atan2(sy, sx), b = new THREE.Mesh(new THREE.BoxGeometry(0.95, H - f + 0.02, STACK.DAMP_SLIT), new THREE.MeshBasicMaterial({ color: 0x050505 })); b.position.set((R - 0.45) * Math.cos(a), f + (H - f) / 2 + 0.01, (R - 0.45) * Math.sin(a)); b.rotation.y = -a; m.add(b); return m; };  // slit through top flange + groove web, flymod image
+  const rimmed = (m) => { m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 35), new THREE.LineBasicMaterial({ color: 0x8c929b }))); return m; };
+  const ed = new THREE.Group(), so = new THREE.Group(), fd = new THREE.Group(), nu = new THREE.Group();
+  for (const [y, x] of SC4) {
+    ed.add(at(damperSlit(rimmed(lathe(DPE, rubber, 32)), x, y - CROSS, STACK.ESC_DAMP_H, STACK.ESC_DAMP_F), y, x, STACK.Z0));
+    so.add(at(lathe([[1.5, 0], [STACK.SPACER_OD / 2, 0], [STACK.SPACER_OD / 2, STACK.SPACER_H], [1.5, STACK.SPACER_H], [1.5, 0]], nylon, 32), y, x, ESC_DAMP_TOP));
+    fd.add(at(damperSlit(rimmed(lathe(DP, rubber, 32)), x, y - CROSS), y, x, SO_TOP));
+    nu.add(at(lathe([[0, 0], [STACK.NUT_R, 0], [STACK.NUT_R, STACK.NUT_T], [0, STACK.NUT_T]], steel, 6), y, x, DAMP_TOP));
+  }
+  add("edamp", ed, true); add("so8", so); add("fdamp", fd, true); add("fcnut", nu);
+  part("edamp", [ed], "P18g Rubber damper under the ESC (4 pieces, y86.85 / y117.35, x +-15.25): soft rubber sleeve on the stud, OD 6.0 x 6.6 mm, flanges 2.5 / 2.5, groove 1.6 mm holds the ESC board [A]", "bore 3, groove 1.6 mm holds the ESC board, z 3.06 to 9.66, M3x6.6 ekran damper [A]", [SC4[3][0], SC4[3][1], 6], { assumed: true, qty: 4, sec: "stack" });
+  part("so8", [so], "P18s Nylon round spacer M3 (4 pieces, y86.85 / y117.35): plastic tube between the 2 rubber dampers, OD 7 x 3 mm", "z 9.66 to 12.66 on the 4 studs, ESC damper below, FC damper above (flymod nylon spacer)", [SC4[3][0], SC4[3][1], 12], { qty: 4, sec: "stack" });
+  part("fdamp", [fd], "Rubber damper on the FC (4 pieces, y86.85 / y117.35): soft rubber sleeve on the stud, OD 5.8 x 8.0 mm", "groove 1.6 mm holds the FC board in its corner cut-out, z 12.66 to 20.66 (owned, TBS box) [A]", [SC4[3][0], SC4[3][1], 18], { assumed: true, qty: 4, sec: "stack" });
+  part("fcnut", [nu], "P18n Steel nut M3 (4 pieces, y86.85 / y117.35): clamps the whole stack, AF 5.5 x 2.4 mm", "z 20.66 to 23.06, blue threadlocker; stud top z 24.5", [SC4[3][0], SC4[3][1], 24], { qty: 4, sec: "stack" });
+
+  // FC TBS Lucid H7 36 x 36, pad side up
+  const f = new THREE.Group(), FCY = (FC_BOX[0] + FC_BOX[1]) / 2;
+  f.add(at(fcCross(1.6, pcbK), FCY, 0, FC_BOX[3] - 1.6));
+  f.add(boxP(FCY - 9, FCY + 9, -12, 12, FC_BOX[2], FC_BOX[3] - 1.6, ic));
+  f.add(boxP(102.2, 110.2, 12, 19.4, 15.56, 18.76, steel));
+  f.add(boxP(103.0, 109.4, 17.4, 19.4, 16.0, 18.2, aluDark));
+  const jst = boxP(FC_BOX[1] - 3.5, FC_BOX[1] + 0.7, -4.5, 4.5, FC_BOX[3] - 1.6 - 2.9, FC_BOX[3] - 1.6, M(0xe8e4d8, 0.6, 0)); f.add(jst);
+  for (let q = 0; q < 8; q++) f.add(boxP(FC_BOX[1] + 0.2, FC_BOX[1] + 0.7, 2.9 - q, 3.5 - q, FC_BOX[3] - 1.6 - 2.2, FC_BOX[3] - 1.6 - 0.7, M(0x33353a, 0.5, 0.1)));
+  for (const [py, px] of [...Object.values(FC_PADS), ...Object.values(VTX_PADS)]) f.add(boxP(py - 0.8, py + 0.8, px - 0.8, px + 0.8, FC_BOX[3], FC_BOX[3] + 0.1, gold));
+  add("fc", f, true);
+  part("fc", [f], "P02 FC TBS Lucid H7 36x36 with 4 corner cut-outs (PCB z 17.76-19.36, pad side up, parts below to z 14.16)", "y 84.8-120.8, 4 open U notches dia 4.3 (r 2.1 groove in the damper) opening to the corners, 8-pin JST-SH at the front edge (9 x 4.2 x 2.9 [A]), USB-C body x -19.4 to -12, y 94-102; buzzer pads on the left edge (x -14.7), RX pads on the right edge (x 14.7 / 17.3), flow pads on the rear edge, GPS pads on the right edge; pad spots scaled from the owner photo +-0.5 mm; parts below = illustration", [CROSS - 12, -12, 19], { assumed: true, sec: "stack" });
+
+  // XT60 male upright beside plate C (+ 2 ties, heat shrink)
+  const xt = new THREE.Group(), tg = new THREE.Group(), hsg = new THREE.Group(), XB = [XT60_Y[0] + 0.45, XT60_Y[1] - 0.45];
+  const male = xtProfile(XT60_Z[1] - 35.0, xtY, XB[0], XB[1], XT60_X[0], XT60_X[1], 2.4); male.position.y = 35.0; xt.add(male);
+  const band = xtProfile(2.2, xtY, XT60_Y[0], XT60_Y[1], XT60_X[0], XT60_X[1], 2.4); band.position.y = 32.8; xt.add(band);
+  const body = xtProfile(32.8 - XT60_Z[0], xtY, XB[0], XB[1], XT60_X[0], XT60_X[1], 2.4); body.position.y = XT60_Z[0]; xt.add(body);
+  for (const py of XT60_PIN_Y) {
+    xt.add(at(cylV(1.75, 10.1, brass, 20), py, XT60_PINS_X, XT60_Z[0] + 15.55));
+    xt.add(at(cylV(2.45, 0.12, blackOx, 24), py, XT60_PINS_X, XT60_Z[1] + 0.06));
+    const cup = lathe([[1.5, 0], [2.4, 0], [2.4, 5.8], [1.5, 5.8], [1.5, 0]], gold, 24); xt.add(at(cup, py, XT60_PINS_X, XT60_Z[0]));
+    const hs = lathe([[2.4, 0], [3.0, 0], [3.0, 8], [2.4, 8], [2.4, 0]], shrink, 24); hsg.add(at(hs, py, XT60_PINS_X, XT60_Z[0] - 8.0));
+  }
+  xt.add(boxP((XT60_PIN_Y[0]+XT60_PIN_Y[1])/2-0.7,(XT60_PIN_Y[0]+XT60_PIN_Y[1])/2+0.7,XT60_PINS_X-2.8,XT60_PINS_X+2.8,XT60_Z[1],XT60_Z[1]+0.12,blackOx));
+  const t = 1.2, NY = nylon, tz = (46.0 + 48.8) / 2, xo = XT60_X[1] + t / 2, xi = XT60_X[0] - t / 2;
+  tg.add(ribbon([[32.75 + t / 2, xi, tz], [32.75 + t / 2, xo, tz], [54.05 - t / 2, xo, tz], [54.05 - t / 2, xi, tz]], [0, 0, 1], 2.8, t, NY));
+  th(tg, [(XT60_X[0] + XT60_X[1]) / 2, 54.05, tz], [1, 0, 0], [0, 1, 0]);
+  const pt = new THREE.Group(), px0 = 19.2 - 2.5 - t / 2, px1 = XT60_PINS_X + W12_OD / 2 + t / 2, pz0 = 3.0 + t / 2, pz1 = 15.7 + W12_OD / 2 + t / 2;
+  pt.add(ribbon([[63.1, px0, pz0], [63.1, px1, pz0], [63.1, px1, pz1], [63.1, px0, pz1], [63.1, px0, pz0]], [1, 0, 0], 2.5, t, NY));
+  th(pt, [(px0 + px1) / 2, 63.1, pz1 + t / 2], [1, 0, 0], [0, 0, 1]);
+  xt.add(tg, hsg, pt);
+  add("xt60", xt, true);
+  part("xt60", [male, band, body], "P45 XT60 male Amass XT60H-M, upright beside plate C [position A]", "20.2 x 16.4 x 9.2 (Amass drawing): cup-end band 16.4, body 15.5; pin pitch 7.2, Amass drawing", [43.4, XT60_X[1], 46], { assumed: true, sec: "stack" });
+  part("xt60", [tg], "P35 XT60 tie 2.5x200 (1 pc) through the 2 holder tie slots", "round the male body above the 16.4 mm cup-end band (z 46.0-48.8), through the holder tie slots at y 32.75-34.45 and 52.35-54.05; route A", [43.4, XT60_X[1] + 2, 47.4], { assumed: true, sec: "stack" });
+  part("xt60", [pt], "P35 Pigtail tie 2.5x200 (1 pc) round the front-right standoff and both 12 AWG wires", "loop at y 63.1, x 15.5-35.55, z 3.0-19.15; holds both pigtail wires against the standoff; route A", [63.1, px1, 11], { assumed: true, sec: "stack" });
+  part("xt60", [hsg], "P27 Heat shrink at the XT60 cups [A]", "dia 6 x 8 on the pigtail solder joints", [XT60_PIN_Y[0], XT60_PINS_X, 25], { assumed: true, qty: 2, sec: "stack" });
+}
+function ESC_BOARD_Y_0() { return CROSS - 21.9; }
+function ESC_BOARD_Y_1() { return CROSS + 21.9; }
+
+// ---------- 5 camera, VTX, antenna, buzzer ----------
+{
+  const cm = new THREE.Group();
+  const body = at(slab(19, 7.4, 2.5, 19, M(0x1d1f23, 0.45, 0.25)), 183.0, 0, 4);
+  cm.add(body);
+  const lens = new THREE.Group();
+  lens.add(lathe([[0, 0], [6.6, 0], [6.6, 1.9], [7.45, 1.9], [7.45, 4.3], [6.0, 4.3], [6.0, 6.7], [6.95, 6.7], [6.95, 10.7], [0, 10.7]], aluDark, 40));
+  lens.add(lathe([[0, 10.7], [4.6, 10.7], [4.6, 10.75], [0, 10.75]], glass, 32));
+  lens.rotation.x = Math.PI / 2; at(lens, 186.7, 0, 13.5);
+  cm.add(boxP(177.9, 179.3, -5, 5, 7, 12, M(0x1a1c20, 0.7, 0.1)));
+  const plugZone = boxP(173.3, 179.3, -4.5, 4.5, 8, 23, new THREE.MeshStandardMaterial({ color: 0xff9a1f, transparent: true, opacity: 0.3, depthWrite: false }));
+  // kit mount for a 20 mm camera: base plate + 2 cheeks [A]
+  const mnt = new THREE.Group();
+  mnt.add(boxP(172.6, 190.6, -15.5, 15.5, 3, 5, M(0x2b2e33, 0.6, 0.05)));
+  for (const sx of [-1, 1]) mnt.add(boxP(172.6, 190.6, sx * 12.5 - 3, sx * 12.5 + 3, 5, 17, M(0x2b2e33, 0.6, 0.05)));
+  add("cam", cm); add("cam", lens, true); add("cam", plugZone, true); add("cam", mnt, true);
+  part("cam", [body], "P07 FPV cam RunCam Phoenix 2 SP 19x19x21", "RunCam manual side drawing: case 19 x 19 x 7.4 deep, y 21.3-28.7; lens inside the 21 mm store envelope (y 7.7-28.7, 0.1 mm behind the front standoff flat)", [183.0, -9.5, 20], { sec: "video" });
+  part("cam", [lens], "Camera lens: nut D14.9, neck D12, tip D13.9, 10.7 long (RunCam Phoenix 2 manual side drawing)", "y 10.6-21.3 behind the case front; manual text says 12 mm, drawing scaled by the 19 mm board gives 10.7", [192.1, 0, 13.5], { sec: "video" });
+  part("cam", [plugZone], "Camera 6-pin plug zone [A]", "orange ghost 9 x 6 x 15 behind the camera, y 28.7-34.7; plug size not in any source", [176.3, 0, 20], { assumed: true, sec: "video" });
+  part("cam", [mnt], "Camera mount, FT kit (20 mm) [A]", "base 31 x 18 x 2 (y 172.6-190.6, z 3-5) + 2 cheeks 6 x 18 x 12 at x +-9.5 to +-15.5 (z 5-17); fixing screws not in the passport (tools/docs/14A open item)", [192, 11, 3], { assumed: true, sec: "video" });
+
+  const vg = new THREE.Group();
+  for (const [x0, x1] of VTX_FOAM_X) vg.add(boxP(8.4, 44.4, x0, x1, 3.0, 4.0, foam));
+  {
+    const fxB = 6.3, fxT = 7.9, fxTop = 9.9, HS = [-17.8, 2.1, 16.9, 38.2, 9.9, 18.0], pcbM = M(0x14100f, 0.55, 0.2), blk = M(0x16171a, 0.28, 0.05);
+    vg.add(boxP(8.4, 44.4, -18, 18, fxB, fxT, pcbM), boxP(9.4, 43.4, -17, 17, fxB - 0.8, fxB, aluDark));
+    for (let i = 0; i < 10; i++) { const x = -15.3 + i * 3.4; vg.add(boxP(9.9, 42.9, x, x + 1.0, 4.0, fxB - 0.8, aluDark)); }
+    for (const sy of [-1, 1]) for (const sx of [-1, 1]) {
+      const px = sx * 15.25, py = 26.4 + sy * 15.25;
+      vg.add(at(lathe([[0, 0], [2.6, 0], [2.6, fxB - 4.0], [0, fxB - 4.0]], blk, 24), py, px, 4.0), at(lathe([[1.1, 0], [2.6, 0], [2.6, 0.2], [1.1, 0.2]], gold, 28), py, px, fxT));
+    }
+    vg.add(boxP(HS[2], HS[3], HS[0], HS[1], fxT, fxTop, aluDark));
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 6; j++) { const x0 = HS[0] + 0.5 + i * (HS[1] - HS[0] - 3.0) / 6, y0 = HS[2] + 0.5 + j * (HS[3] - HS[2] - 3.0) / 5; vg.add(boxP(y0, y0 + 2.0, x0, x0 + 2.0, fxTop, HS[5], aluDark)); }
+    vg.add(boxP(9.8, 20.2, 4.0, 11.7, fxT, fxT + 2.6, M(0xcfd2c8, 0.5, 0)), boxP(11.5, 18.5, 5.4, 10.3, fxT + 2.6, fxT + 2.75, M(0x1b1b1b, 0.5, 0)), boxP(21.6, 28.0, 11.1, 15.5, fxT, fxT + 4.5, M(0x1b1b1b, 0.5, 0.3)));
+    vg.add(boxP(29.4, 33.8, 4.2, 8.6, fxT, fxT + 0.8, M(0x23262b, 0.5, 0.2)), boxP(32.0, 36.6, 12.0, 17.0, fxT, fxT + 1.0, M(0x23262b, 0.5, 0.2)), boxP(9.0, 14.2, -11.2, -5.2, fxT, fxT + 2.4, M(0xb9bcc0, 0.4, 0.7)));
+    vg.add(boxP(40.0, 44.4, 1.3, 10.7, 5.0, 9.5, nylon), boxP(7.4, 13.2, -5.2, -0.8, fxT, 10.8, M(0x8a6a1e, 0.3, 0.9)));
+  }
+  vg.add(at(lathe([[0.5, 0], [1.8, 0], [1.8, 2.4], [0.5, 2.4]], brass, 24).rotateX(Math.PI / 2), 8.4, -3, 9.0));
+  add("vtx", vg);
+  part("vtx", [vg], "P08 AKK FX2-Dominator 36x36x14 [A height], rear bay, MMCX jack on the rear edge", "owner photos 291/293 + ekran: y 8.4-44.4, x +-18 (0.7 mm over each plate B edge), z 4-18 on 2 strips of P31 6 x 36 x 1.0; board z 6.3-7.9 on a ribbed heatsink plate + 4 pegs; fin heatsink on the left half, display + coil on the right half; 4 corner holes 30.5 x 30.5; height 14 +-2 [A]", [26.4, -18.5, 8], { assumed: true, sec: "video" });
+  // VTX plug housing and M2 base holes (photo scale, orange [A]); Kapton tab W1 [VTX_FIX]
+  const vc = new THREE.Group();
+  vc.add(boxP(VTX_CONN[2], VTX_CONN[3], VTX_CONN[0], VTX_CONN[1], VTX_CONN[4], VTX_CONN[5], nylon));
+  add("vtx", vc, true);
+  part("vtx", [vc], "VTX connector: 6-pin socket SH1.0 + kit cable plug, in the notch at the front short end, top level with the plate [A]", "socket + plug one box 9.4 x 9.0 x 4.5 mm (x 1.3 to 10.7, y 44.4-50.0, z 5.0-9.5), photo vtx-new.jpg scale; wires end at y 50.0, z 8.0", [46.7, 6, 10.5], { assumed: true, sec: "video" });
+  const vh = new THREE.Group(), holeMat = new THREE.MeshStandardMaterial({ color: 0xff9a1f, roughness: 0.6, metalness: 0, transparent: true, opacity: 0.55, depthWrite: false });
+  for (const sy of [-1, 1]) for (const sx of [-1, 1]) vh.add(at(lathe([[1.1, 0], [1.9, 0], [1.9, 0.1], [1.1, 0.1]], holeMat, 24), 26.4 + sy * 15.25, sx * 15.25, 5.25));
+  add("vtx", vh, true);
+  part("vtx", [vh], "VTX base screw holes M2 (4 pcs) in the 4 corners [A]", "30.5 mm pitch both ways (reviews), 4 corner holes, none over a plate B hole", [26.1, 9.5, 6], { assumed: true, qty: 4, sec: "video" });
+  const tabAt = (core, total, share0) => {
+    let len = 0; for (let i = 1; i < core.length; i++) len += Math.hypot(core[i][0] - core[i - 1][0], core[i][1] - core[i - 1][1]);
+    const extra = Math.max(0, total - len), d0 = Math.sign(core[1][0] - core[0][0]), d1 = Math.sign(core[core.length - 1][0] - core[core.length - 2][0]);
+    const a = core[0], b = core[core.length - 1];
+    return [[a[0] - d0 * extra * share0, a[1]], ...core, [b[0] + d1 * extra * (1 - share0), b[1]]];
+  };
+  const wrap = (c, zc, zs, zt, R) => [[c - R - 0.7, zs], [c - R - 0.2, zc], [c - R * 0.5, zt], [c + R * 0.5, zt], [c + R + 0.2, zc], [c + R + 0.7, zs]];
+  const [w1y, w1x] = VTX_FIX.W1;
+  const tab1 = ribbon(tabAt(wrap(w1x, FC_BOX[3] + 0.6, FC_BOX[3] + 0.2, FC_BOX[3] + 0.6 + VTX_WIRE_R + 0.2, VTX_WIRE_R), VTX_TAB, 0.5).map(([u, z]) => [w1y, u, z]), [1, 0, 0], 10, 0.4, kapton);
+  const vw1 = new THREE.Group();
+  vw1.add(tab1);
+  add("vtxw1", vw1);
+  part("vtxw1", [tab1], "P32 Kapton tab W1 (1 pc): sticks the VTX wires to the FC top", "tab 10 mm along the wire x 16 mm across, on the FC top at y 98 x -3; the plug holds the other end", [w1y, w1x, 22], { sec: "video" });
+
+  // S2 Foxeer Micro Lollipop on its own straight MMCX lead from the jack, 15 mm heat shrink, 1 tie on the LEFT rear standoff, 4 corner board ties
+  const va = new THREE.Group(), vaIn = va;
+  const capY = (y, x, z, r, mat, dirn) => { const m = mk(new THREE.CircleGeometry(r, 24), mat); m.material.side = THREE.DoubleSide; m.position.set(x, z, y); m.rotation.y = dirn > 0 ? 0 : Math.PI; return m; };
+  const plug = tubeS([[VTX_REAR_Y, VTX_JACK[0], VTX_JACK[1]], [VTX_PLUG_END_Y, VTX_JACK[0], VTX_JACK[1]]], 2.45, nickel, 8);
+  vaIn.add(plug, capY(VTX_PLUG_END_Y, VTX_JACK[0], VTX_JACK[1], 2.45, nickel, -1));
+  const lead = tubeS(ANT_LEAD, ANT_LEAD_R, M(0xe8e8e8, 0.5, 0.05), 160); vaIn.add(lead);
+  const bd = [ANT_BULB[1][0] - ANT_BULB[0][0], ANT_BULB[1][1] - ANT_BULB[0][1], ANT_BULB[1][2] - ANT_BULB[0][2]], bl = Math.hypot(...bd), bh = bl / 2;
+  const bulb = lathe([[0, -bh], [ANT_BULB_R, -bh], [ANT_BULB_R, bh - 2], [ANT_BULB_R * 0.8, bh - 0.8], [ANT_BULB_R * 0.4, bh - 0.1], [0, bh]], blackP, 40);
+  bulb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(bd[1], bd[2], bd[0]).normalize());
+  at(bulb, (ANT_BULB[0][0] + ANT_BULB[1][0]) / 2, (ANT_BULB[0][1] + ANT_BULB[1][1]) / 2, (ANT_BULB[0][2] + ANT_BULB[1][2]) / 2); vaIn.add(bulb);
+  const shr = new THREE.Group();
+  shr.add(tubeS([[VTX_PLUG_END_Y, VTX_JACK[0], VTX_JACK[1]], [VTX_SHRINK_Y, VTX_JACK[0], VTX_JACK[1]]], 1.7, M(0x1c1d20, 0.6, 0.05), 8));
+  shr.add(tubeS([[ANT_TIE[2] + 1.5, VTX_JACK[0], VTX_JACK[1]], [ANT_TIE[2] - 1.5, VTX_JACK[0], VTX_JACK[1]]], 2.2, M(0x2a2c30, 0.6, 0.05), 8));
+  vaIn.add(shr);
+  add("vtxant", va, true);
+  part("vtxant", [plug, lead, bulb], "P09b VTX antenna Foxeer Micro Lollipop 65 mm on its own MMCX lead (S2, bought later; S1 stick antenna P08c fitted now)", "straight MMCX plug on the jack (plug end y 2.4, nut dia 4.9 [A]), lead dia 2.6 [A] straight 20 mm then bent 30 deg up (R 9), bulb dia 10.5 x 20 [A], RHCP; tip y -55.6, z 29.5, 96 mm above the ground", [-20, -3, 12], { assumed: true, sec: "video" });
+  part("vtxant", [shr], "P27 Heat shrink 15 mm on the lead behind the plug + 2-3 extra layers at the tie [A]", "sleeve dia 3.4 from the plug end y 2.4 to y -12.6; build-up dia 4.4 at the tie until the lead rests on the left standoff: no side pull on the jack", [-6, -3, 12], { assumed: true, sec: "video" });
+
+  const vt = new THREE.Group(), vtIn = vt;
+  const sRect = [[ANT_TIE[2], ANT_TIE[0], ANT_TIE[3]], [ANT_TIE[2], ANT_TIE[1], ANT_TIE[3]], [ANT_TIE[2], ANT_TIE[1], ANT_TIE[4]], [ANT_TIE[2], ANT_TIE[0], ANT_TIE[4]], [ANT_TIE[2], ANT_TIE[0], ANT_TIE[3]]];
+  const atie = new THREE.Group();
+  atie.add(ribbon(sRect, [1, 0, 0], 2.5, 1.2, nylon), boxP(ANT_TIE[2] - 1.25, ANT_TIE[2] + 1.25, ANT_TIE[1], ANT_TIE[1] + 2.7, (ANT_TIE[3] + ANT_TIE[4]) / 2 - 2.2, (ANT_TIE[3] + ANT_TIE[4]) / 2 + 2.2, nylon));
+  vtIn.add(atie);
+  const btie = new THREE.Group();
+  for (const [cx, cy, cz, sx, sy, sz] of VTX_BTIES) btie.add(boxP(cy - sy / 2, cy + sy / 2, cx - sx / 2, cx + sx / 2, cz - sz / 2, cz + sz / 2, nylon));
+  vtIn.add(btie);
+  add("vtxtie", vt, true);
+  part("vtxtie", [atie], "P35 VTX antenna tie (1 pc) round the lead and the LEFT rear standoff", "2.5 x 1.2 strap at y 0.3, x -14.7 to -0.5, z 6.5-11.5 [A]; the tie takes the pull, not the jack", [0.3, -10, 11.5], { assumed: true, sec: "video" });
+  part("vtxtie", [btie], "P35 VTX board ties (4 pcs), 2 per side, round the plate B edge over the board edge strips", "2.5 wide at y 11.0 and 42.0 (x +-17.6 / +-16.7): over the top, down the edge, under plate B; clear of heatsink, jack and SH1.0 socket [A]", [11, -17.6, 19], { assumed: true, qty: 4, sec: "video" });
+
+  // buzzer JHE42B on plate C top front
+  const bz = new THREE.Group();
+  bz.add(at(slab(2 * BUZZ[2], BUZZ[1] - BUZZ[0], 2, 7, M(0xb9bec4, 0.4, 0.3)), BUZZ_Y, 0, BUZZ[3]));
+  bz.add(at(slab(2 * BUZZ[2], BUZZ[1] - BUZZ[0], 2, BUZZ[4] - BUZZ[3] - 12, M(0x1c1e23, 0.55, 0.1)), BUZZ_Y, 0, BUZZ[3] + 7));
+  bz.add(at(lathe([[0, 0], [6.5, 0], [6.5, 5], [0, 5]], M(0x0b0b0d, 0.8, 0), 32), BUZZ_Y, 0, BUZZ[4] - 5));
+  bz.add(at(slab(2.2, 2.2, 0.3, 1.0, M(0xf4f4f0, 0.3, 0)), BUZZ_Y, 9, BUZZ[3] + 12));
+  bz.add(at(lathe([[2.2, 0], [4.6, 0], [4.6, 0.15], [2.2, 0.15]], M(0x050506, 0.9, 0), 32), BUZZ_Y, 0, BUZZ[4]));
+  bz.add(at(lathe([[0, 0], [2.2, 0], [2.2, 0.1], [0, 0.1]], M(0x3a3d44, 0.6, 0.3), 32), BUZZ_Y, 0, BUZZ[4]));
+  add("bz", bz, true);
+  const bf = new THREE.Group();
+  for (const [a, b] of [[-11.5, -1], [1, 11.5]]) bf.add(boxP(BUZZ[0], BUZZ[1], a, b, PLATE_C_TOP, BUZZ[3], foam));
+  add("bzfoam", bf);
+  const bt = new THREE.Group();
+  bt.add(boxP(24.35, 26.85, -15.25, 15.25, BUZZ[4], BUZZ[4] + 1, nylon));
+  for (const sg of [-1, 1]) bt.add(tubeS([[25.6, sg * 15.25, 30.0], [25.6, sg * 11.5, BUZZ[4] + 0.5]], 0.6, nylon));
+  th(bt, [-14.63, 25.6, 36.2], [0, 0, 1], [-1, 0, 0]);
+  add("bztie", bt);
+  part("bz", [bz], "P36 Buzzer JHEMCU JHE42B 23x17x17 [axes, button and speaker side assumed], plate C top front", "listing 2026-10-16: 23 x 17 x 17, 7.4 g; 2 foam tape strips + 1 tie 2.5×200 (P35) over the rear top edge; speaker, LED and cancel button on the top face (jhemcu.com photos 2026-10-19)", [BUZZ_Y, 0, BUZZ[4] + 1], { assumed: true, sec: "video" });
+  part("bztie", [bt], "P35 Buzzer tie 2.5x200 (1 pc) over the rear top edge", "top run x +-15.25, y 24.35-26.85, z 48-49; legs from the plate C holes (y 25.6, x +-15.25) at z 30; tail under the plate [A]", [25.6, 0, BUZZ[4] + 1], { assumed: true, sec: "video" });
+  part("bzfoam", [bf], "P31 Foam tape 2 × 6 mm side by side (12 mm, 10.5 under the body) x 1.0 mm under the buzzer", "2 strips 10.5 x 17 x 1.0 at x -11.5..-1 and 1..11.5", [BUZZ_Y, 5.5, 30.5], { sec: "video", qty: 2 });
+}
+
+// ---------- 6 RX + antennas ----------
+{
+  const rg = new THREE.Group(), [ry0, ry1, rhw, rz0, rz1] = RX_BOX, rc = (ry0 + ry1) / 2;
+  rg.add(at(slab(2 * rhw, ry1 - ry0, 3.2, 1.0, pcbK), rc, 0, rz1 - 1.0));
+  rg.add(boxP(ry0 + 7, ry0 + 15, -4.8, 4.8, rz0 + 1.8, rz1 - 1.0, ic));
+  rg.add(boxP(ry0 + 16.5, ry0 + 21.5, -3.2, 3.2, rz0 + 2.3, rz1 - 1.0, ic));
+  for (const s of [-1, 1]) {
+    rg.add(boxP(ry0 + 2.6 - 1.3, ry0 + 2.6 + 1.3, s * 3 - 1.3, s * 3 + 1.3, rz1 - 2.25, rz1 - 1.0, M(0xc9cdd1, 0.3, 0.8)));
+    rg.add(at(cylV(1.1, 3.4, M(0x15161a, 0.5, 0.2), 16), ry0 + 2.6, s * 3, rz1 - 2.25 - 1.7));
+  }
+  for (const px of [-3.81, -1.27, 1.27, 3.81]) rg.add(boxP(156.7 - 0.6, 156.7 + 0.6, px - 0.5, px + 0.5, rz1 - 1.1, rz1 - 1.0, gold));
+  add("rx", rg, true);
+  const rf = new THREE.Group(); rf.add(boxP(ry0, ry1, -rhw, rhw, rz1, rz1 + 1, foam)); add("rxfoam", rf);
+  part("rx", [rg], "P05 ELRS RX RadioMaster RP3 V2 22x13x4, foam tape under plate C", "RP3 manual drawing: 22 x 13 x 4, 2 U.FL jacks at the front end (x +-3, y 138.6), 4 pads at the rear end; jack face down", [147, 6.5, 24], { assumed: true, sec: "rx" });
+  part("rxfoam", [rf], "Foam tape 1 mm under plate C [A]", "z 27-28", [147, 6.5, 27.5], { assumed: true, sec: "rx" });
+  const kw = new THREE.Group(), KT = 0.12, kx = 22.75 + KT, kz0 = rz0 - KT, kz1 = 32 + KT;
+  kw.add(boxP(148, 158, -kx - KT, kx + KT, kz0 - KT, kz0, kapton), boxP(148, 158, -kx - KT, kx + KT, kz1, kz1 + KT, kapton), boxP(148, 158, -kx - KT, -kx, kz0, kz1, kapton), boxP(148, 158, kx, kx + KT, kz0, kz1, kapton));
+  asm("rxkap", 6, [0, 0, 60]); add("rxkap", kw, true);
+  part("rxkap", [kw], "P32 Kapton wrap, 2 turns 10 x 210 mm (P32), round plate C and the RX [A: thickness 0.055 mm per turn drawn as 0.12]", "y 148-158, x +-22.75, z 23-32; takes the pull of the antenna plugs (tools/docs/14A step 6)", [153, 22.9, 27], { assumed: true, sec: "rx" });
+
+  const holders = [];
+  [2, 3].forEach(i => {
+    const s = MX(i) < 0 ? -1 : 1, side = s < 0 ? "L" : "R", l = ARM_HW_AT + AOFF, Pp = (d, o, z) => [CROSS + (d - o) / R2, s * (d + o) / R2, z];
+    const hg = new THREE.Group();
+    const bas = new THREE.Matrix4().makeBasis(new THREE.Vector3(s / R2, 0, -1 / R2), new THREE.Vector3(0, 1, 0), new THREE.Vector3(s / R2, 0, 1 / R2));
+    const bx = (o0, o1, z0, z1, d0, d1, mat) => { const g = new THREE.BoxGeometry(o1 - o0, z1 - z0, d1 - d0); g.applyMatrix4(bas); const m = mk(g, mat), p = Pp((d0 + d1) / 2, (o0 + o1) / 2, (z0 + z1) / 2); m.position.set(p[1], p[2], p[0]); return m; };
+    const tpuM = M(0x8a8f96, 0.7, 0), darkM = M(0x0b0c0e, 0.9, 0);
+    const OW0 = 16.45, OW1 = 18.25, SX = 54, hubM = M(0x3a6ea5, 0.5, 0.05);
+    const co = (r, o0, o1, d, z, mat) => { const g = new THREE.CylinderGeometry(r, r, o1 - o0, 28); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(s / R2, 0, -1 / R2)))); const m = mk(g, mat), p = Pp(d, (o0 + o1) / 2, z); m.position.set(p[1], p[2], p[0]); return m; };
+    hg.add(bx(7.6, OW0, -4, 3.6, AT - 1.5, AT + 1.5, tpuM), bx(7.6, OW0, 2.6, 3.62, AT - 0.7, AT + 0.7, darkM), bx(14.65, OW0 + 0.02, 0.5, 3.62, AT - 1.52, AT + 1.52, darkM));
+    hg.add(bx(OW0, OW1, -4, 13.5, 46.8, 58.0, tpuM));
+    hg.add(bx(OW0 - 0.05, OW1 + 0.05, 8.6, 11.4, 50.6, SX, darkM), co(2.25, OW0 - 0.05, OW1 + 0.05, 50.6, 10, darkM), co(1.4, OW0 - 0.05, OW1 + 0.05, SX, 10, darkM), bx(OW0 - 0.05, OW1 + 0.05, 3, 10, SX - 1.4, SX + 1.4, darkM), co(1.4, OW0 - 0.05, OW1 + 0.05, SX, 3, darkM));
+    for (const d of [51.2, 56.8]) hg.add(bx(OW1, OW1 + 3.0, -4, 2.5, d - 0.6, d + 0.6, tpuM));
+    hg.add(bx(OW1, 25.75, -4, 10, SX - 2, SX + 2, hubM), co(1.65, 15.4, OW1 + 0.15, AT, AZ, hubM), co(2.05, 15.4, OW0, AT, AZ, hubM));
+    {
+      const o = [[-8.1, -4], [-6.6, -4], [-6, -3.4], [-6, 0], [-5, 0], [-2.6, 2.4], [2.6, 2.4], [5, 0], [6, 0], [6, -3.4], [6.6, -4], [8.1, -4], [8.1, 4.2], [-8.1, 4.2]];
+      const g = new THREE.ExtrudeGeometry(new THREE.Shape(o.map(([oo, z]) => new THREE.Vector2(oo, z))), { depth: HOLDER_LEN, bevelEnabled: false });
+      g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(s / R2, 0, -1 / R2), new THREE.Vector3(0, 1, 0), new THREE.Vector3(s / R2, 0, 1 / R2)));
+      const cr = mk(g, M(0x8a8f96, 0.6, 0.05)), p0 = Pp(AT - HOLDER_LEN / 2, 0, 0);
+      cr.position.set(p0[1], p0[2], p0[0]); hg.add(cr);
+    }
+    const tb = cylV(1.2, T_BAR, M(0x15161a, 0.45, 0.05), 16); at(tb, ...Pp(AT, l, AZ)); hg.add(tb);
+    for (const sg of [-1, 1]) { const bu = cylV(1.7, 6, M(0x15161a, 0.5, 0.05), 16); at(bu, ...Pp(AT, l, AZ + sg * (T_BAR / 2 + 3))); hg.add(bu); }
+    const jn = cylV(2.0, 8, shrink, 16); at(jn, ...Pp(AT, l, AZ)); hg.add(jn);
+    for (const d of [AT - 3.0, AT + 3.0]) {
+      const pts = [[-8.7, -6.6], [8.7, -6.6], [8.7, 4.8], [-8.7, 4.8], [-8.7, -6.6]].map(([o, z]) => Pp(d, o, z));
+      hg.add(ribbon(pts, [1 / R2, s / R2, 0], 2.5, 1.2, nylon)); { const q = Pp(d, 0, 5.4); th(hg, [q[1], q[0], q[2]], [s / R2, -1 / R2, 0], [0, 0, 1]); }
+    }
+    asm("rxh" + i, 6, [0, 0, 40], "arm" + i);
+    add("rxh" + i, hg, true);
+    holders.push(hg);
+  });
+  part("rxh2", holders, "P17 RX antenna holder: TPU cradle + web + cuff wall, 2 zip ties (P35)", "cradle 10 mm along the arm, outer 16.2 x 8.2, tunnel 2.4 high, roof 5.2 wide, for the motor wires; web 3.0 wide, cuff wall 1.8 with J-keyhole (hole dia 4.5, slot 2.8) and 2 lips; antenna hub 4.0 x 7.5 x 14 [A], cuff dia 3.3 [A] (pages/rx_holder_3d.html)", [CROSS + AT / R2, -AT / R2, 5], { assumed: true, qty: 2, sec: "rx" });
+  part("rxh2", holders, "P05 RX antenna T element 55 mm, vertical", "RadioMaster U.FL T: 65 mm coax + 55 mm T bar (RP3 manual drawing); both T vertical", [CROSS + (AT - (ARM_HW_AT + AOFF)) / R2, -(AT + ARM_HW_AT + AOFF) / R2, AZ + 27], { qty: 2, sec: "rx" });
+}
+
+// ---------- 7 battery (12 x Molicel P42A 21700, 6S2P, lying along y), pads, straps, lead, XT60 female ----------
+const CELL_D = 21.55, CELL_H = 70.15;
+{
+  const b = new THREE.Group();
+  const sleeve = M(0x1d3f78, 0.45, 0.05), ring = M(0xf2f2ee, 0.6, 0), btn = M(0xc9cdd1, 0.25, 0.92);
+  const wrap = at(slab(BATT[1], BATT[0], 3, BATT[2], M(0x101114, 0.55, 0.05)), S1_BATT_Y, 0, BATT_Z[0]);
+  b.add(wrap);
+  for (const sy of [-1, 1]) b.add(at(slab(BATT[1] + 0.8, 1.6, 3.4, BATT[2] + 0.8, M(0x16181c, 0.5, 0.05)), S1_BATT_Y + sy * (BATT[0] / 2 - 0.8), 0, BATT_Z[0] - 0.4));
+  const stk = at(slab(32, 60, 1.5, 0.2, M(0xe9e6dc, 0.6, 0)), S1_BATT_Y, 8, BATT_Z[1]); add("batt", stk, true);
+  add("batt", b);
+  part("batt", [b], `P10 Battery 6S2P P42A wrap, free pack, ${BATT[3]} g, centre y ${S1_BATT_Y.toFixed(1)} [A]`, "listing text 145 x 45 x 65, 0.87 kg; opaque black wrap with rounded end rims, sticker [A] (12 x Molicel P42A dia 21.55 x 70.15 are inside the wrap, hidden); balance lead [A]", [S1_BATT_Y, 22.5, 60], { sec: "power" });
+
+  const leadMinus = tubeS(BATT_LEAD_MINUS, 2.25, blackW, 140), leadPlus = tubeS(BATT_LEAD_PLUS, 2.25, redW, 140);
+  const lead = new THREE.Group(); lead.add(leadMinus, leadPlus);
+  const bal = new THREE.Group(), balW = M(0xd0a030, 0.5, 0.05);
+  bal.add(tubeS(BAL_LEAD_PTS, 1.8, balW, 60), boxP(67.82, 87.72, -8.5 - 2.9, -8.5 + 2.9, BATT_Z[1], BATT_Z[1] + 3.6, M(0xf2f2ee, 0.6, 0)));
+  const fem = new THREE.Group();
+  const fb = xtProfile(XT60_Z[2] - XT60_Z[1], xtY, XT60_Y[0], XT60_Y[1], XT60_X[0], XT60_X[1], 2.4); fb.position.y = XT60_Z[1]; fem.add(fb);
+  for (const py of XT60_PIN_Y) fem.add(at(lathe([[1.5, 0], [2.4, 0], [2.4, 5], [1.5, 5], [1.5, 0]], gold, 24), py, XT60_PINS_X, XT60_Z[2] - 5));
+  b.add(lead, fem, bal);
+  part("batt", [lead], "P10 Battery power lead 12 AWG, 2 separate wires (minus black, plus red), out of the pack's front end, half turn R 16.68 / 13.5, down onto the XT60 female [route A]", `no splice, 90 mm stock lead; out ${BATT_LEAD_OUT} mm at the front end (z 86.5 / 83.4), pair twisted 45 deg, back along the pack side, dive R 13.5 onto the female at x ${XT60_PINS_X}; routes 78.6 / 87.0 mm, slack 11.4 / 3.0 mm`, [10.0, 12.59, 86.59], { sec: "power" });
+  part("batt", [bal], "P10 Battery balance lead 7 x 22 AWG + JST-XH 7-pin plug, flat on the pack top under the front strap [route A]", "70 mm lead, out 4 mm at x -8.5, U turn R 6.9 up over the top edge, plug y 75.3-95.2 (width and height [A])", [75, -8.5, BATT_Z[1] + 4], { assumed: true, sec: "power" });
+  part("batt", [fem], "P10 XT60 female of the battery lead, mated (to z 61.5) [position A]", "Amass XT60H-F: same 20.2 x 16.4 x 9.2 outline; plug gender and balance lead: ask KOZAK SHOP (tools/docs/14A section 13)", [XT60_Y[1], XT60_X[1], 56], { assumed: true, sec: "power" });
+  ASSUMED.push(lead, fem, bal);
+
+  // straps 20 mm (route from stage1_3d.html): under plate C, up both pack sides, over the pack top; the front strap weaves through the holder
+  const sg = new THREE.Group(), SC = M(0x222831, 0.7, 0.02), X0 = 24.0, Z0 = PLATE_C_TOP - 2 - STRAP_T, TAIL_Z0 = 25.13;
+  const bg = new THREE.Group();
+  STRAP_C.forEach((y, i) => {
+    const bs = i ? -1 : 1, zt = BATT_Z[1] + STRAP_T;
+    sg.add(boxP(y - 10, y + 10, -X0, X0, Z0, PLATE_C_TOP - 2, SC));
+    for (const s of [-1, 1]) sg.add(boxP(y - 10, y + 10, Math.min(s * X0, s * (X0 - STRAP_T)), Math.max(s * X0, s * (X0 - STRAP_T)), Z0, zt, SC));
+    sg.add(boxP(y - 10, y + 10, -X0, X0, BATT_Z[1], zt, SC));
+    { const bx0 = bs > 0 ? 4 : -24, bx1 = bx0 + 20, bm = M(0x1c1c1e, 0.7, 0.1);
+      bg.add(boxP(y - 12, y + 12, bx0, bx0 + 2.5, zt, zt + 3, bm), boxP(y - 12, y + 12, bx1 - 2.5, bx1, zt, zt + 3, bm), boxP(y - 12, y - 9.5, bx0, bx1, zt, zt + 3, bm), boxP(y + 9.5, y + 12, bx0, bx1, zt, zt + 3, bm)); }
+    sg.add(boxP(y - 10, y + 10, bs > 0 ? -24 : -4, bs > 0 ? 4 : 24, zt, zt + STRAP_T, SC));
+    sg.add(boxP(y - 10, y + 10, bs > 0 ? -25.5 : 24, bs > 0 ? -24 : 25.5, TAIL_Z0, zt + STRAP_T, SC));
+  });
+  sg.add(boxP(39, 59, 24.0, 26.0, 63.0, 64.5, SC), boxP(39, 59, 26.0, 27.5, 63.0, 71.8, SC), boxP(39, 59, 24.0, 26.0, 70.3, 71.8, SC));
+  add("buckles", bg, true);
+  add("straps", sg, true);
+  part("straps", [sg], "P23 Battery strap 20 mm (under plate C, up both pack sides, over the pack) [A]", "2 straps 20 x 350 mm, 1.5 thick; centres y 48.5 (front) and 102.1 (waist); under plate C at z 26.5-28, the 4 plate slots stay unused; velcro tails over the top and down the side opposite the buckle; the front strap weaves out and back through the 2 holder slots (frame_layout.txt check 13, 22)", [STRAP_C[0], 0, BATT_Z[1] + 1.5], { assumed: true, qty: 2, sec: "power" });
+  part("buckles", [bg], "P23 Strap metal buckle 20 x 24 x 3 mm, one per strap", "front strap buckle x +4 to +24, rear strap buckle x -24 to -4, on the pack top, z 98.5-101.5; size [A], from the strap listing", [STRAP_C[0], 14, BATT_Z[1] + 3], { assumed: true, qty: 2, sec: "power" });
+
+  // XT60 holder (printed PETG): plate beside the front strap, 2 strap slots, 2 tie slots, groove, floor rail
+  const hold = new THREE.Group(), HM = M(0xb8c4cc, 0.6, 0.05), HX = [24.0, 27.5], HY = [32.0, 62.0], HZ = [28.0, 72.8], WY = [38.6, 59.4];
+  const holes = [[WY[0], WY[1], 63.0, 65.4], [WY[0], WY[1], 69.4, 71.8], [32.75, 34.45, 46.0, 48.8], [52.35, 54.05, 46.0, 48.8]];
+  const zs = [...new Set([HZ[0], HZ[1], 65.4, 69.4, ...holes.flatMap(h => [h[2], h[3]])])].sort((a, b) => a - b);
+  for (let i = 0; i + 1 < zs.length; i++) {
+    const za = zs[i], zb = zs[i + 1], cuts = holes.filter(h => h[2] <= za && h[3] >= zb).map(h => [h[0], h[1]]).sort((a, b) => a[0] - b[0]);
+    const groove = za === 65.4 && zb === 69.4;
+    let y = HY[0];
+    for (const [ca, cb] of [...cuts, [HY[1], HY[1]]]) {
+      if (ca > y) hold.add(boxP(y, ca, HX[0], HX[1], za, zb, HM));
+      if (groove && ca === WY[0]) hold.add(boxP(ca, cb, HX[0], 26.0, za, zb, HM));
+      y = cb;
+    }
+  }
+  hold.add(boxP(HY[0], XT60_Y[1] + 1.2, HX[1], 29.5, HZ[0], XT60_Z[0], HM));
+  add("holder", hold);
+  part("holder", [hold], "XT60 holder (prints/stage1), printed PETG, 5.3 g: strap-slot plate beside the front strap", "plate x 24.0-27.5, y 32.0-62.0, z 28.0-72.8; 2 strap weave slots z 63.0-65.4 / 69.4-71.8, groove 1.5 deep between them; 2 tie slots z 46.0-48.8 at y 32.75-34.45 / 52.35-54.05; floor rail x 27.5-29.5 under the male stops the push-down (tools/prints/stage1/make_parts.py)", [47, 25.7, 60], { sec: "power" });
+}
+// prop discs (switchable)
+const discs = [];
+MOTORS.forEach(([my, mx], i) => {
+  const d = cylV(PROP_R, PROP_Z[1] - PROP_Z[0], M(0x9b6bd1, 0.8, 0, { transparent: true, opacity: 0.16, depthWrite: false }), 64);
+  d.castShadow = false; d.visible = false; at(d, my, mx, (PROP_Z[0] + PROP_Z[1]) / 2); ASM["prop" + i].g.add(d); discs.push(d);
+});
+
+// ---------- cables: ends follow their assemblies, so wires stretch in the explode ----------
+const CABLES = [], cabG = new THREE.Group(); scene.add(cabG);
+const cab = (a, b, pts, r, color, extra) => CABLES.push(Object.assign({ a, b, pts, r, mat: M(color, 0.55, 0.05), mesh: null }, extra || {}));
+MOTORS.forEach(([my, mx], i) => {
+  const ys = my < CROSS ? -1 : 1, xs = mx < 0 ? -1 : 1;
+  const mir = (p) => [ys < 0 ? p[0] : 2 * CROSS - p[0], xs * p[1], p[2]];
+  MOTOR_WIRES.forEach((pts, k) => cab("mot" + i, "esc", pts.map(mir), 1.0, [0xe0a030, 0x3060d0, 0xd03030][k]));
+});
+for (const [pts, col, nm] of [[PIG_MINUS, 0x111111, "minus (-)"], [PIG_PLUS, 0xc0392b, "plus (+)"]]) {
+  const j = 41;
+  cab("xt60", "esc", pts.slice(0, j), W12_OD / 2, col, { assumed: true, name: `P24 12 AWG pigtail ${nm} wire, dive from the XT60 cup [route A]` });
+  cab("xt60", "esc", pts.slice(j), W12_OD / 2, col, { assumed: true, name: `P24 12 AWG pigtail ${nm} wire, run to the ESC pad [route A]` });
+}
+{
+  const UP = [[92.5, -14.7, 20.16], [91.5, -21.0, 22.16], [67.6, -21.0, 22.16], [67.6, -19.2, 19.0]];  // = UART_BENCH in frame_layout.py (FC pad R7 to the coil top)
+  [[-0.7, 0x15161a], [0, 0xc0392b], [0.7, 0xf2f2f2]].forEach(([dx, col]) => cab("fc", "coils", UP.map(([y, x, z], n) => [y, n < 3 ? x + dx : x, z]), 0.4, col, { name: "P38u UART lead 28 AWG, 230 mm (6 coil turns): FC right-edge pads to the coil" }));
+}
+cab("cam", "fc", [[173.3, 0, 12.5], [169.3, 0, 17], [158.7, -4.6, 17], [128, -8, 17], [121, -9.5, 19.96], [118.4, -10.8, 23.2], [113.4, -11.8, 19.66]], 0.5, 0x30b030);
+{
+  const VL = polyLen(VTX_WIRES), KIT = 0xd0d030, padZ = FC_BOX[3] + 0.4;
+  cab("fc", "vtx", polySlice(VTX_WIRES, 0, VL, 2), VTX_WIRE_R, KIT, { f0: 0, f1: 1, tag: "w" });
+  for (const k of ["V9", "VTx", "Gv"]) cab("fc", "vtx", [VTX_WIRES[0], [...VTX_PADS[k], padZ]], 0.32, KIT, { f0: 0, f1: 0, tag: "w" });
+  const sB = polyArcAtY(VTX_WIRES, VTX_PADS.T4[0]), bp = polySlice(VTX_WIRES, sB, sB, 1)[0];
+  cab("fc", "vtx", [bp, [...VTX_PADS.T4, padZ]], 0.32, KIT, { f0: sB / VL, f1: 0, tag: "w" });
+  const [[y1, x1, z1], [y0, x0, z0]] = [VTX_WIRES[VTX_WIRES.length - 1], VTX_WIRES[VTX_WIRES.length - 2]], kS = VTX_STUB_L / Math.hypot(x1 - x0, y1 - y0, z1 - z0);
+  for (const sg of [-1, 1]) cab("fc", "vtx", [[y1 - (y1 - y0) * kS, x1 - (x1 - x0) * kS, z1 - (z1 - z0) * kS + sg * VTX_STUB_OFF], [y1, x1, z1 + sg * VTX_STUB_OFF]], VTX_STUB_R, 0x1a1b1d, { f0: polyArcAtY(VTX_WIRES, y1 - (y1 - y0) * kS) / VL, f1: 1, tag: "s" });
+}
+cab("fc", "rx", RX_WIRES.slice().reverse(), 1.0, 0x50a0e0);
+[[-0.7, 0x15161a], [0, 0xc0392b], [0.7, 0xf2f2f2]].forEach(([dx, col]) => cab("bz", "fc", BUZZ_ROUTE.map(([y, x, z]) => [y, x + dx, z]), 0.32, col));
+[2, 3].forEach(i => {
+  const s = MX(i) < 0 ? -1 : 1, l = ARM_HW_AT + AOFF, Pp = (d, o, z) => [CROSS + (d - o) / R2, s * (d + o) / R2, z];
+  cab("rx", "rxh" + i, [[RX_BOX[0] + 2.6, s * 3, RX_BOX[3] - 1.2], [RX_BOX[0] + 2, s * 11, RX_BOX[3] - 0.4], Pp(AT, ARM_HW_AT + 2.2, AZ), Pp(AT, l, AZ)], 0.6, 0xff69b4);
+});
+const absOff = k => ASM[k].abs();
+let T = 1, STEP = 8;
+function buildCables() {
+  for (const c of CABLES) {
+    if (c.mesh) { cabG.remove(c.mesh); c.mesh.geometry.dispose(); }
+    const A = absOff(c.a).map(v => v * T), B = absOff(c.b).map(v => v * T);
+    const lens = [0]; for (let i = 1; i < c.pts.length; i++) lens.push(lens[i - 1] + Math.hypot(...c.pts[i].map((v, k) => v - c.pts[i - 1][k])));
+    const L = lens[lens.length - 1] || 1;
+    const pts = c.pts.map((p, i) => { const f = (c.f0 || 0) + ((c.f1 === undefined ? 1 : c.f1) - (c.f0 || 0)) * lens[i] / L; return P3(p[0] + A[1] + (B[1] - A[1]) * f, p[1] + A[0] + (B[0] - A[0]) * f, p[2] + A[2] + (B[2] - A[2]) * f); });
+    const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+    c.mesh = mk(new THREE.TubeGeometry(curve, Math.min(400, Math.max(20, c.pts.length * 8)), c.r, 8, false), c.mat);
+    c.mesh.userData.cable = c;
+    cabG.add(c.mesh);
+  }
+}
+const stepOf = k => { let a = ASM[k], s = a.step; while (a.parent) { a = a.parent; s = Math.max(s, a.step); } return s; };
+// `only` embed: manual step of parts the 3D steps put elsewhere; only that step's parts explode
+const MAN = { scrB: 4, so25: 4, scrC: 4, plateC: 4, pads: 7 };
+let ONLY = false, fit = null; const HIDE = new Set(), SHIFT = [];
+const ownStep = k => (ONLY && MAN[k]) || ASM[k].step;
+const sx = k => { if (!ONLY) return stepOf(k); let a = ASM[k], s = ownStep(k); while (a.parent) { a = a.parent; s = Math.max(s, ownStep(a.key)); } return s; };
+const fOf = k => !ONLY ? 1 : (k === "floor" ? (STEP === 3 ? 1 : 0) : (ownStep(k) === STEP ? 1 : 0));
+const guideOn = g => (!g.ka || sx(g.ka) <= STEP) && sx(g.kb) <= STEP && (!ONLY || fOf(g.kb) || (g.ka && fOf(g.ka)));
+function fitStep() {
+  fit = null; if (!ONLY) return;
+  scene.updateMatrixWorld(true);
+  const bx = new THREE.Box3(), walk = o => { if (!o.visible) return; if (o.isMesh) bx.expandByObject(o); else o.children.forEach(walk); };
+  for (const k in ASM) if (k !== "floor") walk(ASM[k].g);
+  if (!bx.isEmpty()) { const sp = bx.getBoundingSphere(new THREE.Sphere()); fit = { c: sp.center, r: sp.radius }; }
+}
+
+// ---------- guide lines (dashed) ----------
+const GUIDES = [], guideG = new THREE.Group(); scene.add(guideG);
+const guide = (a, ka, b, kb) => GUIDES.push({ a, ka, b, kb, line: null });
+MOTORS.forEach(([my, mx], i) => {
+  guide([my, mx, LEG_Z], "leg" + i, [my, mx, 34.5], "pnut" + i);
+  guide([my, mx, -19.7], "c" + i, [my, mx, -19.7], "lsc" + i);
+  guide([my, mx, -19.2], "c" + i, [my, mx, -19.2], "lw" + i);
+  guide([CROSS, 0, -3], null, [CROSS, 0, -3], "c" + i);
+});
+for (const [y, x] of SC4) guide([y, x, SEAT_Z - 2.4], "studs", [y, x, NUT_TOP], "fcnut");
+for (const [y, x] of SC4) guide([y, x, SEAT_Z], "cwash", [y, x, SEAT_Z], "carrier");
+for (const [y, x] of [[CROSS, 0], [CROSS + 6.4, 6.4], [CROSS + 6.4, -6.4], [CROSS - 6.4, 6.4], [CROSS - 6.4, -6.4]]) guide([y, x, -12], "clamps", [y, x, 3.5], "plateB");
+for (const [y, x] of STANDOFFS) for (const s of [-1, 1]) guide([y, s * x, -1.6], "scrB", [y, s * x, 31.6], "scrC");
+guide([18.2, 0, 13], null, [18.2, 0, 13], "cam"); guide([26.4, 0, 6], null, [26.4, 0, 6], "vtx"); guide([2.4, -3, 9], null, [2.4, -3, 9], "vtxant");
+guide([43.4, 32.1, 40], null, [43.4, 32.1, 40], "xt60"); guide([BUZZ_Y, 0, 40], null, [BUZZ_Y, 0, 40], "bz");
+guide([147, 0, 25], "plateB", [147, 0, 25], "rx");
+for (const [y, x] of [[S1_BATT_Y - 25, -15], [S1_BATT_Y - 25, 15], [S1_BATT_Y + 25, -15], [S1_BATT_Y + 25, 15]]) guide([y, x, BATT_Z[0]], null, [y, x, BATT_Z[0]], "batt");
+for (const y of STRAP_C) guide([y, 0, BATT_Z[1]], null, [y, 0, BATT_Z[1]], "straps");
+const dashMat = new THREE.LineDashedMaterial({ color: 0x3d4651, dashSize: 4, gapSize: 3, transparent: true, opacity: 0.8 });
+function buildGuides() {
+  for (const g of GUIDES) {
+    if (g.line) { guideG.remove(g.line); g.line.geometry.dispose(); }
+    const A = g.ka ? absOff(g.ka).map(v => v * T) : [0, 0, 0], B = absOff(g.kb).map(v => v * T);
+    const pa = P3(g.a[0] + A[1], g.a[1] + A[0], g.a[2] + A[2]), pb = P3(g.b[0] + B[1], g.b[1] + B[0], g.b[2] + B[2]);
+    g.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([pa, pb]), dashMat);
+    g.line.computeLineDistances();
+    g.base = T > 0.01 && pa.distanceTo(pb) > 3; g.line.visible = g.base;
+    guideG.add(g.line);
+  }
+}
+
+// assumed parts: orange outline like vtx_antenna_3d.html
+const cageMat = new THREE.LineBasicMaterial({ color: 0xff7a1a });
+for (const o of ASSUMED) o.traverse(q => {
+  if (!q.isMesh || q.userData.noCage) return;
+  const l = new THREE.LineSegments(new THREE.EdgesGeometry(q.geometry, 40), cageMat); l.renderOrder = 2; q.add(l); cages.push(l);
+});
+
+// wire legend entries (cables are rebuilt on every explode change, so they are looked up by reference)
+const wireItem = (cabs, name, detail, anchor, ak, o) => {
+  const it = { no: ITEMS.length + 1, key: ak, objs: [], cabs, name, detail, anchor, qty: (o && o.qty) || 1, assumed: true, sec: (o && o.sec) || "stack", wire: true };
+  cabs.forEach(c => { c.item = it; });
+  ITEMS.push(it);
+};
+{
+  const byA = (pre) => CABLES.filter(c => c.a.startsWith(pre));
+  wireItem(byA("mot"), "Motor wire (3 per arm), runs on the arm top [A]", "3 phase wires OD 2.0 from each motor to its ESC corner pad (12 joints); route as frame_3d.html", [CROSS - 40, -40, 3], "esc", { qty: 12 });
+  wireItem(CABLES.filter(c => c.a === "xt60"), "P24 12 AWG pigtail (+ and -): XT60 cups to the ESC pads", `OD ${W12_OD}, every bend at least 13.5 mm (3 x OD); minus wire cut 92 mm, plus wire cut 91 mm, 1 tie round the front-right standoff`, [ESC_PAD_Y, 0, 14], "esc", { qty: 2 });
+  wireItem(CABLES.filter(c => c.a === "cam"), "Camera cable to FC CAM1 [A]", "3 wires: 5V (or VBAT), GND, video", [158.7, -4.6, 17], "fc", { sec: "video" });
+  wireItem(CABLES.filter(c => c.tag === "w"), "VTX wires: kit wires direct, FC front pads to the VTX plug [A]", "4 wires carry power (9V), ground (G), video and SmartAudio. The 4 kit wires (yellow in the picture) run from the plug straight to the pads 9V, VTx, G in the FC front row and T4 in the rear row, no extension. Route 88.3 mm to the front short end of the VTX, bundle dia 2.4 mm; keep at least 103 mm free kit wire [A]", [93, -3, 19.96], "fc", { sec: "video" });
+  wireItem(CABLES.filter(c => c.tag === "s"), "P27 heat-shrink caps (2 pcs) on the unused VTX wires [A]", "pin 4 (camera GND) and pin 5 (camera 5 V) wires are cut 5 mm from the plug; each stub sits in 8 mm of 2 mm tube, 3 mm past the cut end, end pinched flat", [135, 0, 14.5], "vtx", { sec: "video", qty: 2 });
+  wireItem(CABLES.filter(c => c.a === "bz"), "P38 Buzzer wires 3 x 28 AWG, 106 mm", "plate C slot, under plate C (3 Kapton tabs P32), over the capacitor, over the FC corner to the FC left-edge pads 5V Buz- G (x +14.7, y 109.7 / 107.2 / 104.6)", [70, 7, 26.5], "fc", { sec: "video", qty: 3 });
+  wireItem(CABLES.filter(c => c.b === "coils"), "P38u UART lead 28 AWG, 230 mm (6 coil turns): FC right-edge pads to the coil", "soldered to the FC right-edge pads (R7 T7 G; pad names not in frame_layout FC_PADS, end drawn at UART_LEAD end y 112, x 17.5), over the stack at z 24, free end coiled on the left front standoff (tools/docs/14A step 4.7a)", [86, 20.5, 24], "fc", { qty: 3 });
+  wireItem(CABLES.filter(c => c.b === "rx"), "RX cable from the FC: 5V, GND, TX6/RX6 (CRSF) [A]", "RP3 V2 4 wires 28 AWG: FC right-edge pads R6 T6 4V5 (outer) + G (inner) to the RX pad end", [124, -8, 25], "fc", { sec: "rx" });
+  wireItem(CABLES.filter(c => c.a === "rx"), "P05 RX antenna feeders (L, R), U.FL to vertical T", `RadioMaster ${FEEDER} mm coax each; route about 56 mm, slack 9 mm`, [RX_BOX[0] + 2, 11, 24], "rx", { sec: "rx", qty: 2 });
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const fmt = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+function buildLegend() {
+  const L = $("legend"); let html = "";
+  for (const sec of Object.keys(SEC)) {
+    const its = ITEMS.filter(i => i.sec === sec); if (!its.length) continue;
+    html += `<h2>${SEC[sec]}</h2>`;
+    for (const it of its) html += `<div class="row" data-n="${it.no}"><span class="no${it.assumed ? " a" : ""}">${it.no}</span><div><div class="t">${fmt(it.name)}${it.qty > 1 ? `<span class="q"> ×${it.qty}</span>` : ""}</div><div class="d">${fmt(it.detail)}</div></div></div>`;
+  }
+  L.innerHTML = html;
+  L.querySelectorAll(".row").forEach(r => { r.onclick = () => select(+r.dataset.n); r.ondblclick = () => focusItem(ITEMS[+r.dataset.n - 1], 0.3); });
+}
+buildLegend();
+const mkEls = ITEMS.map(it => {
+  const d = document.createElement("div"); d.className = "mk";
+  d.innerHTML = `<span class="no${it.assumed ? " a" : ""}">${it.no}</span><span class="nm">${fmt(it.name)}</span>`;
+  d.onclick = e => { e.stopPropagation(); select(it.no); };
+  $("labels").appendChild(d);
+  return d;
+});
+$("i_dry").textContent = DRY_G.toFixed(0) + " g"; $("i_all").textContent = (DRY_G + BATT[3]).toFixed(0) + " g";
+$("i_cg").textContent = "y " + S1_BATT_Y.toFixed(1) + " mm"; $("i_n").textContent = ITEMS.length + " legend lines";
+
+let selItem = null; const boxes = [];
+function select(n) {
+  selItem = n && (!selItem || selItem.no !== n) ? ITEMS[n - 1] : null;
+  for (const b of boxes) scene.remove(b); boxes.length = 0;
+  document.querySelectorAll(".row").forEach(r => r.classList.toggle("sel", selItem && +r.dataset.n === selItem.no));
+  mkEls.forEach((e, i) => e.classList.toggle("sel", selItem && ITEMS[i] === selItem));
+  if (selItem) {
+    const objs = [...selItem.objs, ...(selItem.cabs || []).map(c => c.mesh)];
+    for (const o of objs) { const bh = new THREE.Box3Helper(new THREE.Box3(), 0xff7a1a); bh.userData.obj = o; boxes.push(bh); scene.add(bh); }
+    const row = document.querySelector(`.row[data-n="${selItem.no}"]`); if (row) row.scrollIntoView({ block: "nearest" });
+  }
+}
+function applyT() {
+  for (const k in ASM) { const a = ASM[k]; const f = fOf(k); a.g.position.set(a.own[0] * T * f, a.own[2] * T * f, a.own[1] * T * f); }
+  ASM.floor.shadow.material.opacity = 0.2 - 0.12 * T; buildCables(); buildGuides(); applyStep(); $("ev").textContent = Math.round(T * 100);
+}
+function applyStep() {
+  for (const k in ASM) ASM[k].g.visible = ownStep(k) <= STEP && !HIDE.has(k);
+  for (const c of CABLES) c.mesh.visible = $("cab").checked && !HIDE.has(c.a) && !HIDE.has(c.b) && sx(c.a) <= STEP && sx(c.b) <= STEP && (!ONLY || fOf(c.a) || fOf(c.b));
+  for (const g of GUIDES) if (g.line) g.line.visible = g.base && guideOn(g);
+  fitStep();
+  $("stepname").textContent = STEPS[STEP];
+  mkEls.forEach((e, i) => { e.dataset.vis = ITEMS[i].wire ? (ITEMS[i].cabs.some(c => c.mesh.visible) ? 1 : 0) : (sx(ITEMS[i].key) <= STEP ? 1 : 0); });
+}
+$("explode").oninput = e => { T = e.target.value / 100; applyT(); };
+$("step").oninput = e => { STEP = +e.target.value; applyStep(); };
+let tween = null;
+$("exbtn").onclick = () => { tween = { from: T, to: T < 0.5 ? 1 : 0, t0: performance.now() }; };
+$("cab").onchange = applyStep;
+$("gd").onchange = e => { guideG.visible = e.target.checked; };
+$("pc").onchange = e => { ASM.plateC.g.children.forEach(o => { o.material = e.target.checked ? carbon : carbonGhost; }); };
+$("disc").onchange = e => { discs.forEach(d => { d.visible = e.target.checked; }); };
+$("gnd").onchange = e => { ASM.floor.g.visible = e.target.checked; };
+$("cages").onchange = e => { for (const l of cages) l.visible = e.target.checked; };
+$("nm").onchange = e => { document.body.classList.toggle("names", e.target.checked); };
+$("mk").onchange = e => { $("labels").style.display = e.target.checked ? "" : "none"; };
+
+// ---------- camera ----------
+function focusItem(it, z) {
+  const A = ASM[it.key] ? absOff(it.key) : [0, 0, 0];
+  const w = P3(it.anchor[0] + A[1] * T, it.anchor[1] + A[0] * T, it.anchor[2] + A[2] * T);
+  pan.set(w.x, w.y - (40 + 42 * T), w.z - CROSS);
+  if (z) zoom = z;
+}
+const VIEWS = { iso: [-2.45, 1.02, 600], iso2: [-0.75, 0.95, 600], top: [0, 0.001, 560], side: [-Math.PI / 2, Math.PI / 2, 560], front: [Math.PI, Math.PI / 2, 560], below: [-2.3, 2.35, 600] };
+let theta = VIEWS.iso[0], phi = VIEWS.iso[1], base = VIEWS.iso[2], zoom = 1;
+const pan = new THREE.Vector3(), target = new THREE.Vector3();
+const setView = v => { [theta, phi, base] = VIEWS[v]; zoom = 1; pan.set(0, 0, 0); };
+document.querySelectorAll("button[data-v]").forEach(b => b.onclick = () => setView(b.dataset.v));
+let drag = null, moved = 0;
+const cv = renderer.domElement;
+cv.addEventListener("contextmenu", e => e.preventDefault());
+cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey }; moved = 0; });
+addEventListener("pointerup", () => { drag = null; });
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = $("tip");
+addEventListener("pointermove", e => {
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved += Math.abs(dx) + Math.abs(dy);
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.pan) {
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), d = camera.position.distanceTo(target);
+      pan.addScaledVector(right, -dx * d * 0.0012).addScaledVector(up, dy * d * 0.0012);
+    } else { theta -= dx * 0.006; phi = Math.min(Math.PI - 0.001, Math.max(0.001, phi - dy * 0.006)); }
+    tip.style.display = "none"; return;
+  }
+  if (e.target !== cv) { tip.style.display = "none"; return; }
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(scene.children, true).find(h => h.object.visible && (h.object.userData.item || h.object.userData.cable));
+  const it = hit && (hit.object.userData.item || hit.object.userData.cable.item);
+  if (it) { tip.style.display = "block"; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 12 + "px"; tip.textContent = it.no + "  " + it.name; } else tip.style.display = "none";
+});
+cv.addEventListener("click", e => { if (moved > 4) return; mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(scene.children, true).find(h => h.object.visible && (h.object.userData.item || h.object.userData.cable)); select(hit ? (hit.object.userData.item || hit.object.userData.cable.item).no : 0); });
+cv.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.min(4, Math.max(0.08, zoom * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+const v3 = new THREE.Vector3();
+function placeMarkers() {
+  const pos = new THREE.Vector3();
+  ITEMS.forEach((it, i) => {
+    const e = mkEls[i], k = it.key, A = ASM[k] ? absOff(k) : [0, 0, 0];
+    pos.copy(P3(it.anchor[0] + A[1] * T, it.anchor[1] + A[0] * T, it.anchor[2] + A[2] * T)).project(camera);
+    const vis = e.dataset.vis !== "0" && pos.z > -1 && pos.z < 1;
+    e.style.display = vis ? "block" : "none";
+    if (vis) { e.style.left = (pos.x + 1) / 2 * innerWidth + "px"; e.style.top = (1 - pos.y) / 2 * innerHeight + "px"; }
+  });
+  for (const bh of boxes) { const o = bh.userData.obj; if (o) { bh.box.setFromObject(o); bh.visible = o.visible && o.parent !== null; } }
+}
+
+// start state from the URL hash: view, e<0-100>, s<1-8>, only, ui0, names, nomk, nocab, nogd, disc, ghostc, noground
+let lookNo = 0;
+setView("iso");
+for (const tok of location.hash.slice(1).split(",")) {
+  if (VIEWS[tok]) setView(tok);
+  else if (/^e\d+$/.test(tok)) { T = +tok.slice(1) / 100; $("explode").value = tok.slice(1); }
+  else if (/^s[1-8]$/.test(tok)) { STEP = +tok[1]; $("step").value = STEP; }
+  else if (/^z[\d.]+$/.test(tok)) zoom = +tok.slice(1);
+  else if (/^t[\d.]+$/.test(tok)) theta = +tok.slice(1) / 100;
+  else if (/^p[\d.]+$/.test(tok)) phi = +tok.slice(1) / 100;
+  else if (tok === "ui0") document.body.classList.add("hide-ui");
+  else if (tok === "names") { $("nm").checked = true; $("nm").onchange({ target: $("nm") }); }
+  else if (tok === "only") ONLY = true;
+  else if (tok === "nomk") { $("mk").checked = false; $("mk").onchange({ target: $("mk") }); }
+  else if (tok === "nocab") $("cab").checked = false;
+  else if (tok === "nogd") { $("gd").checked = false; $("gd").onchange({ target: $("gd") }); }
+  else if (tok === "disc") { $("disc").checked = true; $("disc").onchange({ target: $("disc") }); }
+  else if (tok === "ghostc") { $("pc").checked = false; $("pc").onchange({ target: $("pc") }); }
+  else if (tok === "noground") { $("gnd").checked = false; $("gnd").onchange({ target: $("gnd") }); }
+  else if (tok === "nocage") { $("cages").checked = false; $("cages").onchange({ target: $("cages") }); }
+  else if (/^sel\d+$/.test(tok)) select(+tok.slice(3));
+  else if (/^look\d+$/.test(tok)) lookNo = +tok.slice(4);
+  else if (/^x-/.test(tok)) tok.slice(2).split("+").forEach(k => HIDE.add(k));
+  else if (/^m-/.test(tok)) SHIFT.push(tok.slice(2).split("-"));
+}
+applyT();
+for (const [k, dx, dy, dz] of SHIFT) ASM[k].g.position.add(dy === undefined ? new THREE.Vector3(ASM[k].own[0] * +dx, ASM[k].own[2] * +dx, ASM[k].own[1] * +dx) : new THREE.Vector3(+dx, +dy, +dz));
+if (lookNo) focusItem(ITEMS[lookNo - 1], zoom !== 1 ? zoom : 0.3);
+window.S1X = { ASM, scene, setT: v => { T = v; $("explode").value = Math.round(v * 100); applyT(); }, setView, select, ITEMS };
+(function frame(now) {
+  if (tween) {
+    const f = Math.min(1, (now - tween.t0) / 1400), e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+    T = tween.from + (tween.to - tween.from) * e; $("explode").value = Math.round(T * 100); applyT();
+    if (f >= 1) { tween = null; $("exbtn").textContent = T > 0.5 ? "Assemble" : "Explode"; }
+  }
+  let dist = base * zoom * (1 + 1.5 * T);
+  if (fit) { target.copy(fit.c).add(pan); dist = fit.r * 0.9 * zoom / Math.sin(Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect))); }
+  else target.set(pan.x, pan.y + 40 + 42 * T, CROSS + pan.z);
+  camera.position.set(target.x + dist * Math.sin(phi) * Math.sin(theta), target.y + dist * Math.cos(phi), target.z + dist * Math.sin(phi) * Math.cos(theta));
+  camera.lookAt(target);
+  ASM.floor.g.visible = $("gnd").checked && camera.position.y > LEG_Z + ASM.floor.own[2] * T + 1;
+  renderer.render(scene, camera);
+  placeMarkers();
+  requestAnimationFrame(frame);
+})(performance.now());
+}
+if (!window.__SYNC) main();
+</script>
+</body>
+</html>
